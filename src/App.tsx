@@ -247,7 +247,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [chainError, setChainError] = useState("");
   const [now, setNow] = useState(Date.now());
-  const [view, setView] = useState<"discover" | "positions" | "watchlist">("discover");
+  const [view, setView] = useState<"discover" | "positions" | "watchlist" | "top">("discover");
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("All topics");
   const [search, setSearch] = useState("");
@@ -460,6 +460,7 @@ export default function App() {
     setError("");
     setChainError("");
     setReceipt(null);
+    if (view === "top") setView("discover");
     setMode(next);
     setCategory("All topics");
     setFilter("all");
@@ -868,6 +869,12 @@ export default function App() {
               My commitments
             </button>
             <button className={view === 'watchlist'?'nav-item active':'nav-item'} onClick={()=>{setView('watchlist');setSearch('');setCategory('All topics');setFilter('all');document.getElementById('markets')?.scrollIntoView({behavior:'smooth'});}}><Bookmark size={14}/> Watchlist <span className="watch-count">{watches[mode].length}</span></button>
+            {mode === "demo" && (
+              <button className={view === "top" ? "nav-item active" : "nav-item"} onClick={() => {
+                setView("top");
+                document.getElementById("markets")?.scrollIntoView({ behavior: "smooth" });
+              }}>Top commitments</button>
+            )}
             <button className="nav-item" onClick={()=>setModal('activity')}><History size={14}/> Activity</button>
             <button className="nav-item nav-how" onClick={() => setModal("how")}>
               How it works <ArrowUpRight size={13} />
@@ -1005,6 +1012,21 @@ export default function App() {
           </div>
         </section>
         <section className="market-section container" id="markets">
+          {mode === "demo" && view === "top" ? <>
+            <h2>Top community commitments</h2>
+            <p>Proposals ranked by total YES and NO commitments in demo USDC.</p>
+            {markets.length ? <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", textAlign: "left", borderSpacing: "0 1rem" }}>
+                <thead><tr>{["Rank", "Proposal", "Raised", "Goal", "Still needed"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+                <tbody>{[...markets].sort((a, b) => (b.yes + b.no) - (a.yes + a.no) || a.title.localeCompare(b.title)).map((proposal, index) => {
+                  const raised = proposal.yes + proposal.no;
+                  return <tr key={proposal.id}><td>{index + 1}</td><th scope="row">{proposal.title}</th>
+                    <td>{money(raised, 2)}</td><td>{money(proposal.target, 2)}</td>
+                    <td>{money(Math.max(0, proposal.target - raised), 2)}</td></tr>;
+                })}</tbody>
+              </table>
+            </div> : <p>No community proposals yet.</p>}
+          </> : <>
           <div className="section-heading">
             <div>
               <div className="eyebrow small-eyebrow">FIND YOUR CLIQUE</div>
@@ -1317,6 +1339,7 @@ export default function App() {
                 </button>
               </div>
             )}
+          </>}
         </section>
         <section className="how-strip container">
           <div className="how-intro">
