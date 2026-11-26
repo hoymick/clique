@@ -231,12 +231,22 @@ function Modal({
     </div>
   );
 }
+function publicRoute() {
+  const url = new URL(location.href);
+  if (url.searchParams.get("mode") === "mainnet") {
+    url.searchParams.set("mode", "devnet");
+    url.searchParams.delete("vault");
+    history.replaceState(null, "", url);
+  }
+  return routeFromUrl(url.href);
+}
+
 export default function App() {
   const [demo, setDemo] = useState(loadDemo);
-  const [mode, setMode] = useState<Mode>(() => routeFromUrl(location.href).mode as Mode);
+  const [mode, setMode] = useState<Mode>(() => publicRoute().mode as Mode);
   const [watches, setWatches] = useState<Record<Mode,string[]>>(() => ({demo:readWatch(localStorage,'demo'),devnet:readWatch(localStorage,'devnet'),mainnet:readWatch(localStorage,'mainnet')}));
   const [journal, setJournal] = useState<any[]>(() => readActivity(localStorage));
-  const [linkError, setLinkError] = useState(() => routeFromUrl(location.href).error);
+  const [linkError, setLinkError] = useState(() => publicRoute().error);
   const [shareOpen, setShareOpen] = useState(false);
   const chain = chains.forNetwork(mode === "mainnet" ? "mainnet" : "devnet");
   const networkLabel = mode === "mainnet" ? "Solana mainnet" : "Solana devnet";
@@ -254,7 +264,7 @@ export default function App() {
   const [vaultAddress, setVaultAddress] = useState("");
   const [lookupError, setLookupError] = useState("");
   const [sort, setSort] = useState("trending");
-  const [selected, setSelected] = useState<string | null>(() => routeFromUrl(location.href).vault);
+  const [selected, setSelected] = useState<string | null>(() => publicRoute().vault);
   const [modal, setModal] = useState<"wallet" | "create" | "how" | "activity" | null>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get("mode") === "devnet" && params.get("guide") === "funding" ? "wallet" : null;
@@ -313,7 +323,7 @@ export default function App() {
   useEffect(() => {
     const handle = () => {
       if (busy) return;
-      const r = routeFromUrl(location.href);
+      const r = publicRoute();
       if(r.mode !== mode) changeMode(r.mode as Mode);
       setSelected(r.vault);setLinkError(r.error);
     };
@@ -438,7 +448,7 @@ export default function App() {
     }
   }
   function changeMode(next: Mode) {
-    if (busy) return;
+    if (next === "mainnet" || busy) return;
     const url = new URL(location.href);
     url.searchParams.set("mode", next);
     url.searchParams.delete("vault");
@@ -890,22 +900,6 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <label
-              className={"network " + (mode === "demo" ? "demo-network" : "")}
-            >
-              <span className="live-dot" />
-              <select
-                aria-label="Network mode"
-                value={mode}
-                disabled={!!busy}
-                onChange={(e) => changeMode(e.target.value as Mode)}
-              >
-                <option value="demo">Demo mode</option>
-                <option value="devnet">Solana devnet</option>
-                <option value="mainnet">Solana mainnet · real funds</option>
-              </select>
-              <ChevronDown size={12} />
-            </label>
             <button
               className="button purple wallet-button"
               onClick={() => setModal("wallet")}
