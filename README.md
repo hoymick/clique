@@ -2,7 +2,7 @@
 
 [Live app](https://clique.hoymick240.workers.dev) · [Judge guide and video](https://clique.hoymick240.workers.dev/submission/) · [Submission description](docs/SUBMISSION.md)
 
-Community-funded prediction markets on Solana devnet and mainnet. Propose a YES/NO question, gather commitments toward a liquidity target, launch after funding closes, and claim LP shares or an eligible refund.
+Community-funded prediction markets on Solana devnet. Propose a YES/NO question, gather commitments toward a liquidity target, launch after funding closes, and claim LP shares or an eligible refund.
 
 ## Visual direction
 
@@ -21,9 +21,9 @@ npm test
 
 ## Environments
 
-**Demo:** complete browser-local simulation with explicitly labelled sample markets and funds. Get started gives 1,000 demo USDC. The wallet can add more simulated funds. Propose a market, commit on YES/NO, and expand **Test the full journey** to close the demo funding window. Funded vaults can launch and contributors can claim LP shares; underfunded vaults can refund. Demo records survive refresh in localStorage. Custom demo proposals cannot be shared across devices.
+**Simulation:** complete browser-local simulation with explicitly labelled sample markets and funds. Get started gives 1,000 demo USDC. The wallet can add more simulated funds. Propose a market, commit on YES/NO, and expand **Test the full journey** to close the demo funding window. Funded vaults can launch and contributors can claim LP shares; underfunded vaults can refund. Demo records survive refresh in localStorage. Custom demo proposals cannot be shared across devices.
 
-**Solana devnet (default):** actual `@pm-amm/sdk` calls, not a simulated fallback. The app opens on this independent dataset; the network selector offers a separate simulation. `?mode=demo` opens the simulation directly. Only vaults using the `CLQ: ` name prefix and the devnet mock-USDC mint are listed. The title, funding target, deadlines, authority, commitments, launch and claim state are read from chain. Devnet topics are displayed as Community. No offchain metadata backend is used.
+**Demo — Solana devnet (default):** actual `@pm-amm/sdk` calls, not a simulated fallback. The app opens on this independent dataset; the network selector offers a separate simulation. `?mode=demo` opens the simulation directly. Only vaults using the `CLQ: ` name prefix and the devnet mock-USDC mint are listed. The title, funding target, deadlines, authority, commitments, launch and claim state are read from chain. Devnet topics are displayed as Community. No offchain metadata backend is used.
 
 Implemented operations:
 
@@ -34,15 +34,15 @@ Implemented operations:
 - Claim eligible refunds (`send.refundCommit`)
 - Read vaults and wallet positions; request faucet mUSDC; link to public Explorer receipts
 
-Uses an explicitly devnet-only browser test wallet. Keys stay on the visitor's browser and must never receive mainnet assets. Clearing site data removes access to that wallet. Mainnet uses Phantom, with private keys kept in the extension and individual wallet approval. Browser test keys and faucets are rejected on mainnet.
+Uses an explicitly devnet-only browser test wallet. Keys stay on the visitor's browser and must never receive mainnet assets. Clearing site data removes access to that wallet. 
 
 [Open the step-by-step test wallet funding guide](https://clique.hoymick240.workers.dev/?mode=devnet&guide=funding). It walks testers through creating a wallet, requesting devnet SOL from the official faucet, claiming mUSDC in Clique and checking both balances.
 
 ## Deposit or withdraw SOL and USDC
 
-1. Select **Solana devnet** and create or open your test wallet. For mainnet, select **Solana mainnet** and connect Phantom.
+1. Select **Demo** and create or open your devnet test wallet.
 2. Open the connected wallet to see both balances. Choose **Deposit** and copy the receiving address. Each participant uses their own wallet address. On devnet, use **Get devnet SOL** to fund that address for fees and use the wallet’s test-token faucet for mUSDC.
-3. Choose **Withdraw**, select the asset, enter the recipient wallet and amount, and choose **Review withdrawal**. Check the network and full address before confirming. Mainnet also requires Phantom approval. After confirmation, open the Explorer receipt.
+3. Choose **Withdraw**, select the asset, enter the recipient wallet and amount, and choose **Review withdrawal**. Check the network and full address before confirming. After confirmation, open the Explorer receipt.
 
 These controls transfer assets held in the wallet. Funds committed to a vault follow the LP claim or refund rules below.
 
@@ -52,15 +52,9 @@ During funding, the split between YES and NO commitments sets the opening price.
 
 At creation, the creator signs the evidence source, YES condition and NO or missing-data rule. Participants can inspect these under **Settlement rules**. The creator is responsible for checking the source at the deadline and resolving the market. Clique currently has no automatic evidence check, dispute process or winner notification. After launch, backers can use **Claim LP shares** to receive their share of the liquidity pool. Picking the eventual winning side during funding does not itself earn a prediction payout.
 
-## Mainnet
+## Published networks
 
-Select **Solana mainnet · real funds** in the network menu, then **Connect Phantom**. Mainnet uses real Circle USDC and SOL. Devnet remains the default; `?mode=mainnet` opens mainnet explicitly. Each network has an independent reader, signing session and signed-rules cache. Switching clears displayed wallets, balances, positions, markets and receipts; share links include their network.
-
-Mainnet supports the same create/commit/launch/LP-claim/refund SDK flow through Phantom. Every signing request validates the connected account and RPC genesis hash before wallet approval. Keys are never requested, generated or saved by Clique for mainnet. Mainnet has no faucet. The USDC mint is the protocol's documented mainnet collateral. Mainnet RPC uses PublicNode (`https://solana-rpc.publicnode.com`); its cluster is verified before signing. Only Clique-prefixed vaults are shown. Mainnet discovery opens shared vault addresses or links, and saves up to 20 addresses locally. Account state and rules are fetched onchain; global mainnet indexing is not included.
-
-**Verification:** mainnet program deployment, genesis hash and vault reading were checked. Rejection, network mismatch and signing-boundary behavior were tested using a mocked provider. **No real mainnet transaction was sent or verified.** The eight published lifecycle receipts are devnet-only. This release has not received an independent security audit; creator-controlled resolution and LP-loss risks still apply.
-
-Phantom injection currently requires its browser extension or in-app browser. Other wallets and mobile deep links are not included.
+**Demo** opens the Solana devnet wallet. **Simulation** runs locally in the browser. Old mainnet links redirect to devnet. Use test tokens only.
 
 ## Protocol semantics
 
