@@ -20,7 +20,7 @@ Commitment vaults are the core of the product. Clique calls PREDICT's initialize
 
 - Searchable, filterable community proposal discovery and personal commitment tracking.
 - Explicitly separate browser-local demo and live Solana devnet datasets.
-- Devnet browser test wallet and faucet, plus optional mainnet via Phantom, real USDC balances and network-correct Explorer receipts.
+- Devnet browser test wallet and faucet, with test balances and devnet Explorer receipts.
 - A review step before commitments.
 - Funding deadlines, minimum targets, permissionless launch, LP share claims and eligible refunds.
 - Outcome source, YES condition and NO/missing-data fallback recorded in a creator-signed Memo instruction in the same transaction as vault creation. Readers verify the authority signature and initialize-vault instruction before accepting the memo.
@@ -28,14 +28,14 @@ Commitment vaults are the core of the product. Clique calls PREDICT's initialize
 
 ## What judges can try
 
-1. The app opens on **Solana devnet**. Select **Demo mode** for the simulated walkthrough.
+1. The app opens on **Solana devnet**. Select **Simulation** for the simulated walkthrough.
 2. Select **Get started** to receive simulated USDC.
 3. Propose a question with an HTTPS outcome source and explicit settlement rules.
 4. Commit toward a small target; inspect the review screen.
 5. Expand **Test the full journey** and close the demo funding window.
 6. Launch the funded proposal and claim LP shares.
 7. Repeat with a target above the committed amount to test refunds.
-8. Switch to **Solana devnet** for the actual SDK integration. No sample activity is copied into this dataset.
+8. Select **Demo** for the actual SDK integration. No sample activity is copied into this dataset.
 
 ## Verification and current limit
 
@@ -49,8 +49,7 @@ The browser walkthrough video is labelled as a **simulation**. It demonstrates t
 
 - Creator-controlled resolution: signed terms make the original rules inspectable but do not enforce honest resolution or add an oracle/dispute mechanism.
 - Launch is permissionless but manually triggered; no unattended keeper is included.
-- Mainnet discovery opens shared or locally saved vault addresses; there is no global mainnet index.
-- Browser test keys are devnet-only. Optional mainnet funding uses Phantom approvals; its signing behavior is tested with a mock wallet, but real mainnet transactions have not been verified. Clique does not hold mainnet private keys.
+- The public build uses test tokens. Browser test wallets are devnet-only.
 - The current scope ends at LP claiming; no in-app trading or LP-withdrawal screen is provided.
 - LP value can fall; capital committed to a launched market is not guaranteed to be recoverable at its initial value.
 - No real-user adoption, volume or fee figures are claimed. This matters particularly for the PREDICT bounty's traction criterion.
