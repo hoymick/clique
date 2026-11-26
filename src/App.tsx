@@ -874,6 +874,16 @@ export default function App() {
             </button>
           </nav>
           <div className="header-actions">
+            {mode === "mainnet" && (
+              <button
+                type="button"
+                className="button"
+                disabled={!!busy}
+                onClick={() => changeMode("demo")}
+              >
+                Switch to Demo
+              </button>
+            )}
             <label
               className={"network " + (mode === "demo" ? "demo-network" : "")}
             >
