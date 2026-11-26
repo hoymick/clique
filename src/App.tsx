@@ -896,7 +896,7 @@ export default function App() {
                 <button key={destination} type="button" className={mode === destination ? "button purple" : "button"}
                   aria-pressed={mode === destination} disabled={!!busy}
                   onClick={() => { if (mode !== destination) changeMode(destination); }}>
-                  {destination === "demo" ? "Demo" : "Live devnet"}
+                  {destination === "demo" ? "Demo" : "Live"}
                 </button>
               ))}
             </div>
