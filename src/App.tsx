@@ -881,16 +881,15 @@ export default function App() {
             </button>
           </nav>
           <div className="header-actions">
-            {mode === "mainnet" && (
-              <button
-                type="button"
-                className="button"
-                disabled={!!busy}
-                onClick={() => changeMode("demo")}
-              >
-                Switch to Demo
-              </button>
-            )}
+            <div role="group" aria-label="Demo and live test network" style={{ display: "inline-flex", gap: 4, order: 2, marginLeft: "auto" }}>
+              {(["demo", "devnet"] as const).map(destination => (
+                <button key={destination} type="button" className={mode === destination ? "button purple" : "button"}
+                  aria-pressed={mode === destination} disabled={!!busy}
+                  onClick={() => { if (mode !== destination) changeMode(destination); }}>
+                  {destination === "demo" ? "Demo" : "Live devnet"}
+                </button>
+              ))}
+            </div>
             <label
               className={"network " + (mode === "demo" ? "demo-network" : "")}
             >
