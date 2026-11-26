@@ -31,7 +31,7 @@ The deployed app reads the devnet dataset, creates browser test wallets and requ
 No real-user adoption, application transaction volume, trades or protocol fees are claimed. Seeded demo statistics are simulated. A faucet mint is not product traction.
 
 ## Limits
-Devnet is the default, with optional mainnet through Phantom. Mainnet reads and mock-wallet checks pass; no real mainnet transactions were verified. Resolution remains creator-controlled; signed terms are inspectable but do not enforce correct resolution. LP capital can lose value. Launch is manually triggered. This build ends at LP claiming; it does not include an in-app trading or LP-withdrawal screen. Nine dependency audit findings remain, with observed browser reachability documented separately.
+Demo runs on Solana devnet with test tokens. Simulation runs locally in the browser. Resolution remains creator-controlled; signed terms are inspectable but do not enforce correct resolution. LP capital can lose value. Launch is manually triggered. This build ends at LP claiming; it does not include an in-app trading or LP-withdrawal screen. Nine dependency audit findings remain, with observed browser reachability documented separately.
 
 ## Next steps
 Test with real communities, add support for more external wallets, and explore resolution adapters and LP management.
