@@ -1,8 +1,27 @@
 # Clique
 
-[Live app](https://clique.hoymick240.workers.dev) · [Judge guide and video](https://clique.hoymick240.workers.dev/submission/) · [Submission description](docs/SUBMISSION.md)
+Clique lets a community fund the opening liquidity for its own YES/NO prediction market. A creator publishes a question, settlement rules, a deadline and a funding target. Backers commit to either side. If the vault launches, those commitments set the opening price and backers can claim liquidity-provider (LP) shares. If the vault cannot launch, eligible backers can claim a refund.
 
-Community-funded prediction markets on Solana devnet. Propose a YES/NO question, gather commitments toward a liquidity target, launch after funding closes, and claim LP shares or an eligible refund.
+[Open Clique](https://clique.hoymick240.workers.dev) · [Watch the 103-second walkthrough](https://clique.hoymick240.workers.dev/submission/) · [Inspect the devnet receipts](DEVNET-VERIFICATION.json)
+
+## What changed during the hackathon
+
+| Shipped December 7, 2026 | What a reviewer can check |
+| --- | --- |
+| [Proposal timeline, funding insights and claims](https://github.com/hoymick/clique/pull/6) | Open a proposal to inspect funding progress, the YES/NO split and dated events. Open Claims with a connected wallet to see eligible LP claims or refunds. |
+| [Live and Demo switch](https://github.com/hoymick/clique/commit/f368b92e39da8bf43771a5e7520cdc3cdd4a2955) | The top-right switch selects Solana mainnet or devnet. Demo opens by default. Simulation is available separately in the footer. |
+| [Ask Clique](https://github.com/hoymick/clique/pull/7) | Open the penguin on a proposal and ask how much funding remains or what its settlement rules say. The wallet handles approvals. |
+
+## Follow the funds
+
+The underlying PREDICT pm-AMM commitment vault pools contributions before a market exists. A creator can propose a question without personally supplying all its opening capital. Once the target and timing conditions are met, anyone can submit the launch transaction. A YES or NO commitment contributes liquidity and influences the opening price. The backer receives LP shares when claimed.
+
+The November 17, 2026 developer run predates the hackathon. Its eight devnet transaction signatures cover two separate vaults. The walkthrough uses browser simulation. Independent user, trade-volume and fee figures are unverified.
+
+| Funding outcome | Evidence |
+| --- | --- |
+| Target reached | 25 mUSDC on each side. The record includes a [market launch](https://explorer.solana.com/tx/5uyRohEpj91i7n2qHntzwSbqUWrLBbLQYuLGVAAzLaBWLSvZt3VewHNmvssecPWoLSBRD5SVTLaSWvAXA2fz1hBT?cluster=devnet) and an [LP claim](https://explorer.solana.com/tx/2MWuMyULWeMruZcyHVuJZfkua8YzivV9ARAHEbTVf3q4shnY9S3oSV6gsNmninTzsGHDuwg5XLbCzMmn8fYpqwow?cluster=devnet) with a positive LP-share balance. |
+| Target missed | A separate underfunded vault exercised the [refund](https://explorer.solana.com/tx/25MXVk6LZpgc7ABgQcDwsKAyAHTQ1Xj9GJtWXE1kDHRguG5wXTHJL3qjLqcBMTJqs9Liio4Hw5NKcg5YBLQ6xDiE?cluster=devnet). The verification record includes the claimed-position check. |
 
 ## Try it in five minutes
 
@@ -15,10 +34,6 @@ Community-funded prediction markets on Solana devnet. Propose a YES/NO question,
 In the updated build, public Timeline and Funding Insights read the proposal account and up to 500 recent Solana address-history entries. Scheduled dates, confirmed transactions and vault-derived eligibility each have their own labels. The chart uses net commitments and requires timestamped history that reconciles to both onchain sides. Legacy proposals still show current totals and any recovered events. The browser-local Activity log is independent.
 
 Claims uses the same PREDICT launch, claim and refund instructions as proposal detail. The list is scoped to your current wallet and proposals Clique can discover. Refunds are denominated in mUSDC, and LP claims represent a share of liquidity. Browser test wallets reconnect to their stored keys. Phantom can reconnect silently when trusted. Solflare can reopen its connected account or prompt you to reconnect through the wallet picker.
-
-## Visual direction
-
-A playful blue-and-white theme inspired by the Pudgy Penguins reference: locally bundled Lilita One display headings and Nunito body text, sky-white `#f3fbff`, bright blue `#477af8`, navy `#082950` and yellow `#ffe58f`. Original smiling conversation-bubble badge, outlined pill buttons and rounded market cards. Clique keeps its own identity and has no affiliation with Pudgy Penguins or Solana Foundation.
 
 ## Run
 
