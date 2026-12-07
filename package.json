@@ -15,6 +15,8 @@
     "@pm-amm/sdk": "0.2.0",
     "@solana/spl-token": "^0.4.14",
     "@solana/web3.js": "^1.98.4",
+    "@worldcoin/idkit": "^4.6.0",
+    "@worldcoin/idkit-core": "^4.6.0",
     "bs58": "^6.0.0",
     "buffer": "^6.0.3",
     "lucide-react": "^0.468.0",

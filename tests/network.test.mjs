@@ -10,7 +10,7 @@ buildSync({
   bundle: true,
   platform: "node",
   format: "cjs",
-  packages: "external",
+  external: ["@anchor-lang/core", "@pm-amm/sdk", "@solana/spl-token", "@solana/web3.js"],
   outfile: ".sites-runtime/chain-tests.cjs",
 });
 const { forNetwork } = require("../.sites-runtime/chain-tests.cjs");
@@ -181,4 +181,70 @@ test('devnet shared links directly check an address absent from the indexed list
   };
   try {await assert.rejects(dev.fetchVaults(Keypair.generate().publicKey.toBase58()),/not a Clique devnet/);assert.deepEqual(calls,['getProgramAccounts','getAccountInfo']);}
   finally {globalThis.fetch=originalFetch;}
+});
+
+test("restoring a browser test wallet never generates or replaces a key", () => {
+  const storage = new Map();
+  globalThis.localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+  };
+  try {
+    assert.throws(() => dev.connectTestWallet(false), /No saved browser test wallet/);
+    assert.equal(storage.size, 0);
+    const address = dev.connectTestWallet();
+    const stored = storage.get("clique-devnet-wallet-v1");
+    dev.disconnectTestWallet();
+    assert.equal(dev.connectTestWallet(false), address);
+    assert.equal(storage.get("clique-devnet-wallet-v1"), stored);
+    storage.set("clique-devnet-wallet-v1", "corrupt");
+    assert.throws(() => dev.connectTestWallet(false), /could not be read/);
+    assert.equal(storage.get("clique-devnet-wallet-v1"), "corrupt");
+  } finally {
+    dev.disconnectTestWallet();
+    delete globalThis.localStorage;
+  }
+});
+
+test("public history binds each receipt to its transaction even if RPC returns a batch out of order", async () => {
+  const { createHash } = await import("node:crypto");
+  const { default: bs58 } = await import("bs58");
+  const vault = Keypair.generate().publicKey.toBase58();
+  const owner = Keypair.generate().publicKey.toBase58();
+  const programId = "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y";
+  const makeTx = (signature, kind, blockTime) => ({
+    blockTime, slot: blockTime,
+    meta: { err: null, fee: 5000, preBalances: [], postBalances: [], innerInstructions: [] },
+    transaction: {
+      signatures: [signature],
+      message: {
+        recentBlockhash: owner,
+        accountKeys: [{ pubkey: owner, signer: true, writable: true }, { pubkey: vault, signer: false, writable: true }],
+        instructions: [{
+          programId, accounts: [owner, vault],
+          data: bs58.encode(createHash("sha256").update("global:" + kind).digest().subarray(0, 8)),
+        }],
+      },
+    },
+  });
+  const fixtures = { create: makeTx("create", "initialize_vault", 20), launch: makeTx("launch", "launch_vault_market", 30) };
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    const reply = (request, result) => ({ jsonrpc: "2.0", id: request.id, result });
+    const body = Array.isArray(payload)
+      ? [...payload].reverse().map(request => reply(request, fixtures[request.params[0]]))
+      : reply(payload, [{ signature: "launch", slot: 30, err: null, memo: null },
+        { signature: "create", slot: 20, err: null, memo: null }]);
+    return Response.json(body);
+  };
+  try {
+    const history = await dev.fetchHistory(vault, owner);
+    assert.deepEqual(history.events.map(event => [event.kind, event.signature]), [
+      ["create", "create"], ["launch", "launch"],
+    ]);
+    assert.equal(history.complete, true);
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
 });

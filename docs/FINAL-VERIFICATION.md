@@ -43,3 +43,16 @@ The app, verified devnet receipts, labelled walkthrough and submission text are 
 27 tests pass. Browser checks exercised saving, sharing, proposal creation, commitment review, activity, launch, LP claim and refund in simulation. The prior mobile check at 390 × 844 found no document overflow. Network watchlists are separate. Activity is browser-local and requires confirmed signatures for onchain records. No real mainnet transaction was sent.
 
 The updated walkthrough labels simulated activity. Existing public devnet receipts remain separately linked. Source remains private: provide judges access before submitting if required. No hackathon submission was made by this update.
+
+## Proposal and claims update — 7 December 2026
+
+| Area | Checks |
+| --- | --- |
+| Simulation | Mobile Chromium exercised creating and overfunding a Phoenix proposal, inspecting the timeline and chart, launching, claiming LP shares, recording simulated support and preserving earlier evidence after a correction. A second proposal ended below target and returned a refund. Both items stayed claimed after reload. |
+| Devnet reads | Fresh Chromium sessions used live Solana RPC data for the two recorded vaults. Both rendered correct Explorer receipts and reconciled funding charts. The funded vault showed 50 mUSDC, and the refunded vault returned to 0 mUSDC. |
+| Wallet switching | A mocked Phantom provider with live devnet position reads showed the recorded wallet’s completed LP claim and refund after reload, and cleared both when the provider switched accounts. |
+| Phoenix evidence | Creator authority and append-only corrections passed local tests. Solana devnet transaction simulation accepted the vault reference and signed-Memo instruction structure without broadcasting. |
+| World ID | Local mocked verifier with real SQLite tested concurrent duplicates, replays, cross-proposal and cross-environment rejection, and independent counts. Wrangler served the disabled API state locally. Real World ID proof verification remains pending RP credentials and a test or production identity. |
+| Build | 35 automated tests, production build, Cloudflare dry run, and the 1,003-byte signed creation transaction check passed. |
+
+The existing public Worker was checked and still serves the earlier build. The 17 November receipts above were read again on devnet. No new funding, claim, refund or evidence transaction was broadcast for this update. The PREDICT faucet reported its daily cap, RPC airdrops were closed, and the existing proof-of-work helper found no funded eligible faucet. Deploying the updated Worker requires authorization for the existing Cloudflare account.
