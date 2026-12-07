@@ -39,6 +39,7 @@ import type { EvidenceInput, Market, Mode, Position, Proposal, ProposalHistory }
 import { claimFor, walletPositions } from "./proposal-state.mjs";
 import { ClaimsCenter, EvidencePanel, FundingInsights, MarketTimeline } from "./ProposalPanels";
 import { CommunitySupport } from "./CommunitySupport";
+import { MarketChat } from "./MarketChat";
 import { loadDemo } from "./data";
 import {
   vaultState,
@@ -2063,6 +2064,8 @@ export default function App() {
           </form>
         </Modal>
       )}
+      {!market && !modal && <MarketChat key={mode} mode={mode} markets={markets}
+        getPosition={item => connected ? mode === "demo" ? item.positions?.you : positions[item.id] : undefined} />}
       {market && !modal && (
         <Modal
           wide
@@ -2507,6 +2510,8 @@ export default function App() {
                 )}
             </aside>
           </div>
+          <MarketChat key={mode + market.id} mode={mode} markets={markets} market={market} rules={rules}
+            getPosition={() => connected ? activePosition ?? undefined : undefined} />
         </Modal>
       )}
     </>

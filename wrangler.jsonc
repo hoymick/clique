@@ -13,6 +13,7 @@
     ]
   },
   "main": "worker/index.mjs",
+  "ai": { "binding": "AI" },
   "durable_objects": {
     "bindings": [
       {
