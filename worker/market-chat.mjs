@@ -1,4 +1,4 @@
-const model = "@cf/meta/llama-3.1-8b-instruct-fp8";
+const model = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 const modes = ["Solana mainnet", "Solana devnet", "Browser simulation"];
 const states = ["funding", "ready", "live", "ended", "refundable"];
 
