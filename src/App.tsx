@@ -1730,6 +1730,19 @@ export default function App() {
             first liquidity.
           </p>
           <form onSubmit={create}>
+            {form.title === "" && !form.rules.source && !form.rules.yes && (
+              <button type="button" className="button secondary" onClick={() => setForm(current => ({
+                ...current,
+                title: "Will Phoenix's SOL mark exceed $100 at market expiry?",
+                rules: {
+                  source: "https://www.phoenix.trade/SOL",
+                  yes: "YES if the Phoenix SOL Mark displayed at market expiry exceeds 100 USD. The creator records a timestamped capture at expiry.",
+                  no: "NO if the Mark is 100 USD or below, or a timestamped observation at expiry is unavailable."
+                }
+              }))}>
+                Use Phoenix SOL question
+              </button>
+            )}
             <label className="field">
               Your YES / NO question
               <textarea
