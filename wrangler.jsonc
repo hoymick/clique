@@ -6,6 +6,27 @@
   "preview_urls": false,
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "main": "worker/index.mjs",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SUPPORTERS",
+        "class_name": "ProposalSupport"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "ProposalSupport"
+      ]
+    }
+  ]
 }

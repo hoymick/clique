@@ -26,16 +26,15 @@ Commitment vaults are the core of the product. Clique calls PREDICT's initialize
 - Outcome source, YES condition and NO/missing-data fallback recorded in a creator-signed Memo instruction in the same transaction as vault creation. Readers verify the authority signature and initialize-vault instruction before accepting the memo.
 - Responsive blue-and-white interface with rounded Lilita One / Nunito typography, outlined status stickers and an original Clique badge.
 
-## What judges can try
+## Try it in five minutes
 
-1. The app opens on **Solana devnet**. Select **Simulation** for the simulated walkthrough.
-2. Select **Get started** to receive simulated USDC.
-3. Propose a question with an HTTPS outcome source and explicit settlement rules.
-4. Commit toward a small target; inspect the review screen.
-5. Expand **Test the full journey** and close the demo funding window.
-6. Launch the funded proposal and claim LP shares.
-7. Repeat with a target above the committed amount to test refunds.
-8. Select **Demo** for the actual SDK integration. No sample activity is copied into this dataset.
+1. Select **Simulation → Get started**. Use the Phoenix SOL template and choose a **10 USDC** goal.
+2. Commit **6 YES** and **6 NO**. Check **Funding insights**, **Market timeline** and the clearly labelled simulated support count.
+3. Close the funding window under **Test the full journey**, launch, and claim LP shares from **Claims**.
+4. Repeat with a **20 USDC** goal and **7 USDC** committed. Close the window and claim the refund from **Claims**. Refresh to see both items still marked **Claimed**.
+5. Reopen the Phoenix proposal as creator to attach a manual price observation or correction. On devnet, use a timestamped source or capture for the actual expiry. The creator can publish evidence independently of onchain resolution.
+
+For devnet, inspect the [funded vault](https://clique.hoymick240.workers.dev/?mode=devnet&vault=4yVYY6ogdcmLhpy7D3Gfsb6Jq9i7zWU3BxbRoDJA3PfS) and the [refunded vault](https://clique.hoymick240.workers.dev/?mode=devnet&vault=3bHwi9VJMU8pSKcSofT6ysxotbuorepswsjKYyoMB3ZW). Use Phantom, Solflare or a saved browser test wallet to submit test transactions. World ID live verification requires an RP registration and Worker configuration. [Setup and verification steps](../README.md#world-id-verified-support).
 
 ## Verification and current limit
 

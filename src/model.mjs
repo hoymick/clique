@@ -37,7 +37,13 @@ export function demoCommit(m, owner, side, amount, now = Date.now()) {
   if (position.claimed)
     throw new Error("This position has already been claimed.");
   positions[owner] = { ...position, [side]: position[side] + amount };
-  return { ...m, [side]: m[side] + amount, backers: m.backers + (m.positions?.[owner] ? 0 : 1), positions };
+  return {
+    ...m,
+    [side]: m[side] + amount,
+    backers: m.backers + (m.positions?.[owner] ? 0 : 1),
+    positions,
+    events: [...(m.events || []), { kind: "commit", at: now, side, position: owner, units: Math.round(amount * 1e6) }],
+  };
 }
 export function demoRefund(m, owner, now = Date.now()) {
   if (vaultState(m, now) !== "refundable")
@@ -51,5 +57,6 @@ export function demoRefund(m, owner, now = Date.now()) {
     yes: m.yes - p.yes,
     no: m.no - p.no,
     positions: { ...m.positions, [owner]: { ...p, claimed: true } },
+    events: [...(m.events || []), { kind: "refund", at: now, position: owner }],
   };
 }

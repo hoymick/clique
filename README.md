@@ -4,6 +4,18 @@
 
 Community-funded prediction markets on Solana devnet. Propose a YES/NO question, gather commitments toward a liquidity target, launch after funding closes, and claim LP shares or an eligible refund.
 
+## Try it in five minutes
+
+1. Open Clique and select **Simulation → Get started**. Propose a market using **Use Phoenix SOL question**, set the liquidity goal to **10 USDC**, and create it.
+2. Commit **6 USDC on YES** and **6 on NO**. Open **Funding insights** and **Market timeline** to see the split, chart, and dated events. Try simulated support beside **Amount raised**.
+3. Expand **Test the full journey**, close the window, and select **Launch market**. Close the proposal and select **Claims → Claim LP shares**. Refresh and reopen **Claims** to see the saved claim.
+4. Create another proposal with a **20 USDC** goal. Commit **7 USDC**, close its funding window, and open **Claims → Claim refund**. The refund returns the 7 simulated USDC. The proposal chart shows commitments rising and then falling back to zero.
+5. Open the public [funded vault](https://clique.hoymick240.workers.dev/?mode=devnet&vault=4yVYY6ogdcmLhpy7D3Gfsb6Jq9i7zWU3BxbRoDJA3PfS) and [refunded vault](https://clique.hoymick240.workers.dev/?mode=devnet&vault=3bHwi9VJMU8pSKcSofT6ysxotbuorepswsjKYyoMB3ZW) to inspect recorded devnet examples. To send new transactions, connect Phantom, Solflare, or your browser test wallet with devnet SOL and mUSDC.
+
+In the updated build, public Timeline and Funding Insights read the proposal account and up to 500 recent Solana address-history entries. Scheduled dates, confirmed transactions and vault-derived eligibility each have their own labels. The chart uses net commitments and requires timestamped history that reconciles to both onchain sides. Legacy proposals still show current totals and any recovered events. The browser-local Activity log is independent.
+
+Claims uses the same PREDICT launch, claim and refund instructions as proposal detail. The list is scoped to your current wallet and proposals Clique can discover. Refunds are denominated in mUSDC, and LP claims represent a share of liquidity. Browser test wallets reconnect to their stored keys. Phantom can reconnect silently when trusted. Solflare can reopen its connected account or prompt you to reconnect through the wallet picker.
+
 ## Visual direction
 
 A playful blue-and-white theme inspired by the Pudgy Penguins reference: locally bundled Lilita One display headings and Nunito body text, sky-white `#f3fbff`, bright blue `#477af8`, navy `#082950` and yellow `#ffe58f`. Original smiling conversation-bubble badge, outlined pill buttons and rounded market cards. Clique keeps its own identity and has no affiliation with Pudgy Penguins or Solana Foundation.
@@ -23,7 +35,7 @@ npm test
 
 **Simulation:** complete browser-local simulation with explicitly labelled sample markets and funds. Get started gives 1,000 demo USDC. The wallet can add more simulated funds. Propose a market, commit on YES/NO, and expand **Test the full journey** to close the demo funding window. Funded vaults can launch and contributors can claim LP shares; underfunded vaults can refund. Demo records survive refresh in localStorage. Custom demo proposals cannot be shared across devices.
 
-**Demo — Solana devnet (default):** actual `@pm-amm/sdk` calls, not a simulated fallback. The app opens on this independent dataset; the network selector offers a separate simulation. `?mode=demo` opens the simulation directly. Only vaults using the `CLQ: ` name prefix and the devnet mock-USDC mint are listed. The title, funding target, deadlines, authority, commitments, launch and claim state are read from chain. Devnet topics are displayed as Community. No offchain metadata backend is used.
+**Demo — Solana devnet (default):** actual `@pm-amm/sdk` calls, not a simulated fallback. The app opens on this independent dataset; the network selector offers a separate simulation. `?mode=demo` opens the simulation directly. Only vaults using the `CLQ: ` name prefix and the devnet mock-USDC mint are listed. The title, funding target, deadlines, authority, commitments, launch and claim state are read from chain. Devnet topics are displayed as Community. Rules and creator evidence are stored in Solana transactions.
 
 Implemented operations:
 
@@ -34,7 +46,7 @@ Implemented operations:
 - Claim eligible refunds (`send.refundCommit`)
 - Read vaults and wallet positions; request faucet mUSDC; link to public Explorer receipts
 
-Uses an explicitly devnet-only browser test wallet. Keys stay on the visitor's browser and must never receive mainnet assets. Clearing site data removes access to that wallet. 
+The wallet picker offers Phantom, Solflare and a devnet-only browser test wallet. Browser test keys stay in the visitor’s browser. Clearing site data removes access to the browser test wallet.
 
 [Open the step-by-step test wallet funding guide](https://clique.hoymick240.workers.dev/?mode=devnet&guide=funding). It walks testers through creating a wallet, requesting devnet SOL from the official faucet, claiming mUSDC in Clique and checking both balances.
 
@@ -50,7 +62,7 @@ These controls transfer assets held in the wallet. Funds committed to a vault fo
 
 During funding, the split between YES and NO commitments sets the opening price. For example, 70 mUSDC on YES and 30 on NO implies an opening YES price of about 70%. That figure reflects what backers funded. It cannot verify an event.
 
-At creation, the creator signs the evidence source, YES condition and NO or missing-data rule. Participants can inspect these under **Settlement rules**. The creator is responsible for checking the source at the deadline and resolving the market. Clique currently has no automatic evidence check, dispute process or winner notification. After launch, backers can use **Claim LP shares** to receive their share of the liquidity pool. Picking the eventual winning side during funding does not itself earn a prediction payout.
+At creation, the creator signs the evidence source, YES condition and NO or missing-data rule. Participants can inspect these under **Settlement rules**. The creator is responsible for checking the source at the deadline and resolving the market. Clique shows the creator’s recorded Phoenix evidence alongside the original rules. Evidence is a separate action from onchain resolution. After launch, backers can use **Claim LP shares** to receive their share of the liquidity pool. Picking the eventual winning side during funding does not itself earn a prediction payout.
 
 ## Published networks
 
@@ -76,7 +88,7 @@ Confirmation uses HTTPS signature polling instead of WebSockets. No private RPC 
 ## Validation and known limits
 
 - TypeScript and production build checked.
-- Twenty-seven tests cover signed-rule serialization / validation as well as deadline / launch / refund boundaries, replay prevention, amount precision, UTF-8 question length, confirmation outcomes, network isolation, mainnet wallet requirements, rejection handling and cluster checks.
+- Run `npm test` for protocol and confirmation tests plus claim eligibility, wallet isolation, incomplete history, creator authority and World ID verification tests.
 - Browser demo exercised through creation, commitment review, launch, LP claim and refund.
 - **Live devnet lifecycle verified on 17 November 2026:** creation, YES and NO commitments, permissionless launch, LP claim and refund all confirmed successfully. [Public receipts](DEVNET-VERIFICATION.json) include postchecks for LP shares, returned funds and creator-signed settlement rules. These are developer integration transactions, not user traction.
 - `scripts/devnet-smoke.cjs` uses a generated, ephemeral test key and attempts a create / commit / launch / LP-claim / refund flow. It never reads a user's wallet. Pass a funded test-only key path as the first argument; successful results write only public addresses and transaction signatures to `DEVNET-VERIFICATION.json`.
@@ -88,6 +100,23 @@ Reference: https://predict-pm-amm.dev/hackathon.md and https://predict-pm-amm.de
 Every new Clique vault records an HTTPS outcome source, a YES condition, and a NO / missing-data fallback in a creator-signed Solana Memo instruction in the same transaction as `initializeVault`. The combined memo is limited to 450 UTF-8 bytes. Readers require the original authority signature and a matching initialize-vault instruction before displaying those rules as verified. This makes the original terms auditable; it does not enforce honest creator resolution or add an oracle. Rules from arbitrary later memos are not accepted.
 
 `node scripts/check-rules-tx.cjs` verifies that the maximum-size question plus rules fits a signed Solana transaction (1003 bytes, under 1232). The devnet account-history lookup is bounded to 500 signatures; a vault whose original transaction cannot be reached will not accept new commitments through Clique until its rules can be verified.
+
+## Phoenix creator evidence
+
+Use the Phoenix SOL template to set the original rules. The creator can expand **Attach creator evidence** to record a manual SOL mark or index price with its units, a source or timestamped capture URL and the observation time in UTC. A Solana transaction signs the evidence and binds it to the proposal vault. The transaction block time is the upload time. A correction appends a new signed entry that references the earlier one.
+
+Phoenix documents [live mark-price snapshots and market data](https://www.phoenix.trade/learn/trade-perps-with-api). Clique uses a manual record where an exact historical mark or index observation at expiry is needed. A live Phoenix quote does not substantiate an earlier observation. Open the timestamped capture and compare its time and price type with the original signed rules. Publishing evidence does not execute a resolution transaction. Simulation stores clearly marked local evidence.
+
+## World ID verified support
+
+World ID support is optional and works independently of a Solana wallet and vault funding. Clique requests World ID 4.0 Proof of Human, checks it with the Developer Portal on the Worker, and binds the action and signal to the Solana devnet proposal and World ID environment. Proofs are passed transiently from IDKit to the Worker and then to the verifier. Only a proposal-scoped hash of a verified nullifier is retained. A SQLite unique key in the proposal's Durable Object makes duplicate writes atomic. Simulator and browser-local support counts are labelled separately.
+
+1. In the [World Developer Portal](https://developer.world.org), create an app and enable World ID 4.0 relying-party registration. Obtain its App ID, RP ID and RP signing key. Use the same IDs throughout an environment. Configure the app for the Clique origin if the portal requests an origin.
+2. For a local World ID simulator trial, put `WORLD_ID_APP_ID`, `WORLD_ID_RP_ID`, `WORLD_ID_RP_SIGNING_KEY`, and `WORLD_ID_ENVIRONMENT=staging` in a local, ignored `.dev.vars`. Run `npm run build` and `npx wrangler dev` so the frontend and API share an origin. Open a devnet proposal and use the [World ID simulator](https://simulator.worldcoin.org/) for a World ID 4.0 Proof of Human. When support is unconfigured, the main app and devnet claims remain usable.
+3. For a production World ID rollout on the devnet app, use the production-enabled RP registration and set `WORLD_ID_ENVIRONMENT` to `production`. Supply the four values with Cloudflare Worker secrets or variables. Use `npx wrangler secret put WORLD_ID_RP_SIGNING_KEY` for the signing key and never put it in frontend or Vite variables. Deploy this repository with Wrangler to register the SQLite Durable Object.
+4. Test with a real Proof of Human credential. Repeat support on the same proposal and verify the count remains unchanged. Then support another proposal and verify its count increments. This account-backed check remains pending.
+
+Official references: [IDKit integration](https://docs.world.org/world-id/idkit/integrate), [Proof of Human credential](https://docs.world.org/world-id/idkit/credentials), [Verify API](https://docs.world.org/api-reference/developer-portal/verify).
 
 ## License
 

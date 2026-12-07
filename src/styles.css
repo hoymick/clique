@@ -3603,3 +3603,34 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
 #markets {scroll-margin-top:145px}
 @media(max-width:760px) {#markets {scroll-margin-top:190px}}
+
+.proposal-panel { background: #f3fbff; border: 1px solid #b8d0ee; border-radius: 16px; margin-block: 16px; padding: 16px; }
+.proposal-panel h3, .proposal-panel h4 { margin: 0 0 8px; }
+.proposal-panel p { margin: 8px 0; }
+.proposal-panel details { margin-top: 10px; }
+.proposal-panel summary { cursor: pointer; padding: 6px 0; font-weight: 800; }
+.proposal-panel a, .claim-list a { display: inline-flex; align-items: center; gap: 4px; color: #234da0; }
+.proposal-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 12px 0; }
+.proposal-metrics dd { margin: 1px 0 0; font-weight: 800; overflow-wrap: anywhere; }
+.proposal-metrics dt, .timeline-list small, .chart-times, .claim-list small, .support-summary span { color: #415a77; }
+.timeline-list, .claim-list { list-style: none; margin: 0; padding: 0; }
+.timeline-list li { display: grid; justify-items: start; gap: 3px; border-left: 2px solid #9cbaf4; padding: 4px 0 12px 12px; }
+.timeline-list li:last-child { padding-bottom: 4px; }
+.funding-chart { margin: 12px 0 0; }
+.funding-chart svg { display: block; width: 100%; max-height: 145px; }
+.chart-axis, .chart-line { fill: none; vector-effect: non-scaling-stroke; }
+.chart-axis { stroke: #8da7ca; }
+.chart-line { stroke: #315dcc; stroke-width: 2.5px; stroke-linejoin: round; }
+.chart-times { display: flex; justify-content: space-between; gap: 8px; }
+.chart-times small:last-child { text-align: right; }
+.evidence-section { margin-top: 16px; border-top: 1px solid #b8d0ee; padding-top: 16px; }
+.evidence-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.evidence-grid input, .evidence-grid select, .evidence-section input { min-width: 0; width: 100%; }
+.break-address { overflow-wrap: anywhere; word-break: break-word; }
+.claims-center p { margin: 6px 0; }
+.claim-list { display: grid; gap: 12px; margin-top: 16px; }
+.claim-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border: 1px solid #b8d0ee; padding: 16px; border-radius: 16px; background: white; }
+.claim-list .activity-title { padding: 0; text-align: left; font-size: 16px; margin-bottom: 4px; }
+.claim-list strong, .support-summary strong { display: block; }
+.support-summary { display: flex; align-items: start; gap: 12px 20px; flex-wrap: wrap; margin-block: 12px; }
+.support-summary button { align-self: center; }

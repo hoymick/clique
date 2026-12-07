@@ -14,15 +14,16 @@ import { createAssociatedTokenAccountIdempotentInstruction, createTransferChecke
 import { installHttpConfirmation } from "./confirmation.mjs";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { Buffer } from "buffer";
-import bs58 from "bs58";
-import { encodeRules, decodeRules } from "./rules.mjs";
-import type { Market, Position, Proposal, Rules } from "./types";
+import { encodeRules } from "./rules.mjs";
+import { encodeEvidence } from "./evidence.mjs";
+import { proposalHistory } from "./chain-history";
+import type { EvidenceInput, Market, Position, Proposal, Rules } from "./types";
 type Network = "devnet" | "mainnet";
 type ExternalProvider = {
   isPhantom?: boolean;
   isSolflare?: boolean;
   publicKey?: { toString(): string };
-  connect(): Promise<{ publicKey: { toString(): string } } | void>;
+  connect(options?: { onlyIfTrusted: boolean }): Promise<{ publicKey: { toString(): string } } | void>;
   signTransaction<T extends Transaction | VersionedTransaction>(
     tx: T,
   ): Promise<T>;
@@ -50,6 +51,7 @@ function createChain(network: Network) {
       fetch(url, { ...options, signal: AbortSignal.timeout(20000) }),
   });
   installHttpConfirmation(connection);
+  const readHistory = proposalHistory(connection, PROGRAM, MEMO);
   function wallet(kp: Keypair) {
     const sign = <T extends Transaction | VersionedTransaction>(tx: T): T => {
       if (tx instanceof VersionedTransaction) tx.sign([kp]);
@@ -67,6 +69,7 @@ function createChain(network: Network) {
       ) => txs.map(sign),
     };
   }
+  let connectAttempt = 0;
   let session: {
     client: PmAmmClient;
     publicKey: PublicKey;
@@ -75,7 +78,7 @@ function createChain(network: Network) {
   const reader = PmAmmClient.readOnly(connection, PROGRAM, MINT);
   const explorer = (address: string, tx = false) =>
     `https://explorer.solana.com/${tx ? "tx" : "address"}/${address}${network === "devnet" ? "?cluster=devnet" : ""}`;
-  function connectTestWallet() {
+  function connectTestWallet(create = true) {
     if (network !== "devnet")
       throw new Error("Browser test wallets cannot connect to mainnet.");
     let kp: Keypair;
@@ -89,12 +92,14 @@ function createChain(network: Network) {
         );
       }
     } else {
+      if (!create) throw new Error("No saved browser test wallet.");
       kp = Keypair.generate();
       localStorage.setItem(
         "clique-devnet-wallet-v1",
         JSON.stringify([...kp.secretKey]),
       );
     }
+    disconnectTestWallet();
     session = {
       client: PmAmmClient.fromProvider(
         new AnchorProvider(connection, wallet(kp), { commitment: "confirmed" }),
@@ -121,7 +126,7 @@ function createChain(network: Network) {
     localStorage.setItem(key, JSON.stringify([...Keypair.generate().secretKey]));
     return connectTestWallet();
   }
-  async function connectExternalWallet(onChange: () => void = () => {}, brand: "Phantom" | "Solflare" = "Phantom") {
+  async function connectExternalWallet(onChange: () => void = () => {}, brand: "Phantom" | "Solflare" = "Phantom", trusted = false) {
     const wallets = window as unknown as {
       phantom?: { solana?: ExternalProvider };
       solflare?: ExternalProvider;
@@ -129,16 +134,21 @@ function createChain(network: Network) {
     const provider = brand === "Solflare" ? wallets.solflare : wallets.phantom?.solana;
     if (!provider || (brand === "Phantom" ? !provider.isPhantom : !provider.isSolflare))
       throw new Error(`Open Clique in the ${brand} wallet browser or install its browser extension, then reconnect.`);
-    const response = await provider.connect();
+    const attempt = ++connectAttempt;
+    if (trusted && brand === "Solflare" && !provider.publicKey) throw new Error("Reconnect Solflare to continue.");
+    const response = trusted && provider.publicKey ? undefined : await provider.connect(trusted ? { onlyIfTrusted: true } : undefined);
+    if (attempt !== connectAttempt) throw new Error("Wallet connection was superseded.");
     const account = provider.publicKey ?? response?.publicKey;
     if (!account) throw new Error(`${brand} did not return a connected account.`);
     const publicKey = new PublicKey(account.toString());
     disconnectTestWallet();
     const invalidate = () => {
+      if (session?.publicKey !== publicKey) return;
       disconnectTestWallet();
       onChange();
     };
     const check = () => {
+      if (session?.publicKey !== publicKey) throw new Error("Wallet changed. Reconnect before signing.");
       if (
         !provider.publicKey ||
         provider.publicKey.toString() !== publicKey.toBase58()
@@ -198,6 +208,7 @@ function createChain(network: Network) {
     return publicKey.toBase58();
   }
   function disconnectTestWallet() {
+    connectAttempt++;
     session?.cleanup?.();
     session = null;
   }
@@ -364,17 +375,30 @@ function createChain(network: Network) {
         demo: false,
       }));
   }
-  async function fetchPosition(id: string): Promise<Position | null> {
-    const { client, publicKey } = active();
-    const p = await client.fetchCommitPosition(new PublicKey(id), publicKey);
-    return p
-      ? {
-          yes: p.yesAmount.toNumber() / 1e6,
-          no: p.noAmount.toNumber() / 1e6,
-          claimed: p.claimed,
-        }
-      : null;
+  async function fetchPositions(ids: string[], owner: string): Promise<{ positions: Record<string, Position>; incomplete: boolean }> {
+    const publicKey = new PublicKey(owner);
+    const positions: Record<string, Position> = {};
+    let incomplete = false;
+    for (let index = 0; index < ids.length; index += 100) {
+      const batch = ids.slice(index, index + 100);
+      try {
+        const accounts = await reader.program.account.commitPosition.fetchMultiple(
+          batch.map(id => reader.commitPosition(new PublicKey(id), publicKey)), "confirmed",
+        );
+        accounts.forEach((p, i) => {
+          if (p && p.owner.equals(publicKey) && p.vault.equals(new PublicKey(batch[i]))) {
+            positions[batch[i]] = {
+              yes: p.yesAmount.toNumber() / 1e6, no: p.noAmount.toNumber() / 1e6, claimed: p.claimed,
+            };
+          }
+        });
+      } catch {
+        incomplete = true;
+      }
+    }
+    return { positions, incomplete };
   }
+
   async function createProposal(p: Proposal) {
     const { client, publicKey } = active();
     if (network === "devnet") {
@@ -418,65 +442,45 @@ function createChain(network: Network) {
     }
     return { vaultPda: vault.toBase58(), signature };
   }
-  async function fetchRules(
-    id: string,
-    authority: string,
-  ): Promise<Rules | null> {
-    if (rulesCache.has(id)) return rulesCache.get(id)!;
+  async function fetchHistory(id: string, authority: string) {
+    const history = await readHistory(id, authority);
+    if (history.rules) rulesCache.set(id, history.rules);
+    return { ...history, rules: history.rules ?? rulesCache.get(id) ?? null };
+  }
+
+  async function fetchClaimReceipt(market: Market, owner: string, type: "claim" | "refund") {
+    if (!market.authority || !owner) return undefined;
+    const position = reader.commitPosition(new PublicKey(market.id), new PublicKey(owner));
+    const history = await readHistory(market.id, market.authority, position);
+    return history.events.reverse().find(event => event.kind === type && event.position === position.toBase58())?.signature;
+  }
+
+  async function readOutcome(vault: string, market: string) {
+    const account = await reader.fetchMarket(new PublicKey(market));
+    if (!account || !account.vault.equals(new PublicKey(vault))) return null;
+    return {
+      expiry: account.endTs.toNumber() * 1000,
+      winner: !account.resolved ? null : account.winningSide === 0 ? "YES" as const : "NO" as const,
+    };
+  }
+
+  async function publishEvidence(id: string, input: EvidenceInput) {
+    const current = active();
     const vault = new PublicKey(id);
-    let before: string | undefined;
-    let oldest: string | undefined;
-    for (let page = 0; page < 5; page++) {
-      const rows = await connection.getSignaturesForAddress(
-        vault,
-        { limit: 100, before },
-        "confirmed",
-      );
-      if (!rows.length) break;
-      oldest = rows[rows.length - 1].signature;
-      if (rows.length < 100) break;
-      before = oldest;
-      if (page === 4)
-        throw new Error(
-          "Could not reach the vault creation transaction within the history limit.",
-        );
+    const account = await reader.fetchVault(vault);
+    if (!account || !account.authority.equals(current.publicKey) || current !== session) {
+      throw new Error("Only the proposal authority can publish creator evidence.");
     }
-    if (!oldest) return null;
-    const tx = await connection.getParsedTransaction(oldest, {
-      commitment: "confirmed",
-      maxSupportedTransactionVersion: 0,
+    if (input.observedAt > Date.now()) throw new Error("The observation time cannot be in the future.");
+    const memo = new TransactionInstruction({
+      programId: MEMO,
+      keys: [{ pubkey: current.publicKey, isSigner: true, isWritable: false }],
+      data: Buffer.from(encodeEvidence(id, input)),
     });
-    if (!tx || tx.meta?.err) return null;
-    const signed = tx.transaction.message.accountKeys.some(
-      (k) => k.signer && k.pubkey.toBase58() === authority,
-    );
-    if (!signed) return null;
-    const digest = new Uint8Array(
-      await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode("global:initialize_vault"),
-      ),
-    ).slice(0, 8);
-    const created = tx.transaction.message.instructions.some((ix) => {
-      if (
-        ix.programId.toBase58() !== PROGRAM.toBase58() ||
-        !("data" in ix) ||
-        !("accounts" in ix) ||
-        !ix.accounts.some((k) => k.equals(vault))
-      )
-        return false;
-      const d = bs58.decode(ix.data);
-      return digest.every((v, i) => v === d[i]);
-    });
-    if (!created) return null;
-    const memos = tx.transaction.message.instructions
-      .filter((ix) => ix.programId.equals(MEMO) && "parsed" in ix)
-      .map((ix) => ("parsed" in ix ? decodeRules(ix.parsed) : null))
-      .filter(Boolean);
-    if (memos.length !== 1) return null;
-    const rules = { ...memos[0], signature: oldest } as Rules;
-    rulesCache.set(id, rules);
-    return rules;
+    // A zero-lamport instruction references the vault in RPC address history.
+    return current.client.sendIxs([SystemProgram.transfer({
+      fromPubkey: current.publicKey, toPubkey: vault, lamports: 0,
+    }), memo]);
   }
 
   async function commit(id: string, side: "yes" | "no", amount: number) {
@@ -496,6 +500,7 @@ function createChain(network: Network) {
   }
   function readableError(e: unknown) {
     const s = e instanceof Error ? e.message : String(e);
+    if (/reject|denied|declined|cancelled|canceled|4001/i.test(s)) return "Wallet approval was cancelled. You can try again.";
     if (/Confirmation timed out|Transaction expired/.test(s)) return s;
     if (/429|rate.limit/i.test(s))
       return `Solana ${network} is busy. Wait a moment, then refresh. Your funds have not been simulated.`;
@@ -520,9 +525,12 @@ function createChain(network: Network) {
     withdraw,
     faucet,
     fetchVaults,
-    fetchPosition,
+    fetchPositions,
     createProposal,
-    fetchRules,
+    fetchHistory,
+    fetchClaimReceipt,
+    readOutcome,
+    publishEvidence,
     commit,
     launch,
     refund,

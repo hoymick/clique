@@ -35,7 +35,10 @@ import {
 } from "lucide-react";
 import { readWatch, toggleWatch, watchKey, readActivity, appendActivity, routeFromUrl, marketLink } from "./journal.mjs";
 import { validateRules } from "./rules.mjs";
-import type { Market, Mode, Position, Proposal } from "./types";
+import type { EvidenceInput, Market, Mode, Position, Proposal, ProposalHistory } from "./types";
+import { claimFor, walletPositions } from "./proposal-state.mjs";
+import { ClaimsCenter, EvidencePanel, FundingInsights, MarketTimeline } from "./ProposalPanels";
+import { CommunitySupport } from "./CommunitySupport";
 import { loadDemo } from "./data";
 import {
   vaultState,
@@ -257,7 +260,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [chainError, setChainError] = useState("");
   const [now, setNow] = useState(Date.now());
-  const [view, setView] = useState<"discover" | "positions" | "watchlist" | "top">("discover");
+  const [view, setView] = useState<"discover" | "positions" | "watchlist" | "top" | "claims">("discover");
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("All topics");
   const [search, setSearch] = useState("");
@@ -270,13 +273,41 @@ export default function App() {
     return params.get("mode") === "devnet" && params.get("guide") === "funding" ? "wallet" : null;
   });
   const [walletAddress, setWalletAddress] = useState("");
+  const walletRef = useRef({ address: "", epoch: 0 });
+  const refreshId = useRef(0);
+  const actionLock = useRef(false);
+  const [positionSnapshot, setPositionSnapshot] = useState<{wallet: string; positions: Record<string, Position>}>({ wallet: "", positions: {} });
+  const positions = walletPositions(positionSnapshot, walletAddress);
+  const [positionsStatus, setPositionsStatus] = useState("");
+  const [proposalHistory, setProposalHistory] = useState<{ id: string; mode: Mode; data: ProposalHistory } | null>(null);
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  function applyWalletAddress(address: string) {
+    walletRef.current = { address, epoch: walletRef.current.epoch + 1 };
+    setWalletAddress(address);
+    setPositionSnapshot({ wallet: address, positions: {} });
+    setPositionsStatus(address ? "Checking your commitments…" : "");
+    updateBalance({ sol: 0, usdc: 0 });
+    setBalanceLoaded(false);
+    setToast(null);
+    setReceipt(null);
+    setReview(false);
+    setError("");
+  }
+  const walletPreference = "clique-devnet-wallet-choice-v1";
+  function saveWalletChoice(choice: string) {
+    try { localStorage.setItem(walletPreference, choice); } catch {}
+  }
+  function walletInvalidated() {
+    applyWalletAddress("");
+    setError("Wallet account changed or disconnected. Reconnect to continue.");
+  }
   const [balanceLoaded, setBalanceLoaded] = useState(false);
   const [liveBalance, updateBalance] = useState({ usdc: 0, sol: 0 });
   function setLiveBalance(value: {usdc: number; sol: number}) {
     updateBalance(value);
     setBalanceLoaded(true);
   }
-  const [positions, setPositions] = useState<Record<string, Position>>({});
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [toast, setToast] = useState<{
@@ -306,6 +337,8 @@ export default function App() {
   const connected = mode === "demo" ? demo.connected : !!walletAddress;
   const balance = mode === "demo" ? demo.balance : liveBalance.usdc;
   const market = markets.find((m) => m.id === selected);
+  const currentHistory = proposalHistory?.id === selected && proposalHistory.mode === mode ? proposalHistory.data : null;
+  const rules = currentHistory?.rules ?? market?.rules;
   const shareUrl = market && !market.id.startsWith("demo-")
     ? marketLink(location.origin, mode, market.id)
     : null;
@@ -368,83 +401,96 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
-    let cancelled = false;
     setError("");
     setReview(false);
     setReceipt(null);
-    if (selected && mode !== "demo") {
-      const m = liveMarkets.find((x) => x.id === selected);
-      if (m?.authority)
-        chain
-          .fetchRules(m.id, m.authority)
-          .then((r) => {
-            if (r && !cancelled)
-              setLiveMarkets((ms) =>
-                ms.map((x) => (x.id === m.id ? { ...x, rules: r } : x)),
-              );
-          })
-          .catch((e) => {
-            if (!cancelled) setError(chain.readableError(e));
-          });
+  }, [selected, walletAddress, mode]);
+
+  useEffect(() => {
+    if (mode === "demo" || !selected || !market?.authority) {
+      setHistoryLoading(false);
+      return;
     }
-    if (selected && mode !== "demo" && walletAddress)
-      chain
-        .fetchPosition(selected)
-        .then((p) => {
-          if (cancelled) return;
-          if (p) setPositions((v) => ({ ...v, [selected]: p }));
-          else
-            setPositions((v) => {
-              const n = { ...v };
-              delete n[selected];
-              return n;
-            });
-        })
-        .catch((e) => {
-          if (!cancelled) setError(chain.readableError(e));
-        });
-    return () => {
-      cancelled = true;
+    let cancelled = false;
+    setHistoryLoading(true);
+    chain.fetchHistory(selected, market.authority).then(data => {
+      if (!cancelled) setProposalHistory({ id: selected, mode, data });
+    }).catch(() => {
+      if (!cancelled) setProposalHistory(null);
+    }).finally(() => {
+      if (!cancelled) setHistoryLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [mode, selected, market?.authority, market?.yes, market?.no, market?.launched, historyRevision]);
+
+  useEffect(() => {
+    if (mode !== "devnet" || walletRef.current.address) return;
+    const initial = walletRef.current;
+    let cancelled = false;
+    const restore = async () => {
+      try {
+        let choice = localStorage.getItem(walletPreference);
+        if (!choice && localStorage.getItem("clique-devnet-wallet-v1")) choice = "Browser";
+        const address = choice === "Browser"
+          ? chain.connectTestWallet(false)
+          : choice === "Phantom" || choice === "Solflare"
+            ? await chain.connectExternalWallet(walletInvalidated, choice, true)
+            : "";
+        if (address && !cancelled && walletRef.current === initial && modeRef.current === "devnet") applyWalletAddress(address);
+      } catch {
+        // The wallet dialog can reconnect a saved provider if silent reconnect is unavailable.
+      }
     };
-  }, [selected, walletAddress, mode, market?.authority]);
+    void restore();
+    return () => { cancelled = true; };
+  }, [mode]);
+
   useEffect(() => {
     if (mode === "demo") return;
     void refreshLive();
     const t = setInterval(() => {
-      if (!document.hidden && !busy) void refreshLive(true);
+      if (!document.hidden && !actionLock.current) void refreshLive(true);
     }, 30000);
     return () => clearInterval(t);
   }, [mode, walletAddress, selected]);
+
   async function refreshLive(quiet = false) {
-    const requestedMode = mode;
+    const request = ++refreshId.current;
+    const wallet = walletRef.current;
+    const isCurrent = () => modeRef.current === mode && refreshId.current === request && walletRef.current === wallet;
     if (!quiet) setLoading(true);
     try {
       const next = await chain.fetchVaults(selected || undefined);
-      if (modeRef.current !== requestedMode) return;
+      if (!isCurrent()) return;
       setLiveMarkets(next);
       setChainError("");
-      setLinkError(selected && !next.some(m=>m.id===selected) ? 'This question was not found on this network. It may be a browser-only demo proposal, or the link may use a different network.' : '');
-      if (walletAddress) {
-        const results = await Promise.allSettled([
+      setLinkError(selected && !next.some(m => m.id === selected) ? "This proposal was not found on this network." : "");
+      if (wallet.address) {
+        const [balanceResult, result] = await Promise.allSettled([
           chain.balances(),
-          ...next.map((m) => chain.fetchPosition(m.id)),
+          chain.fetchPositions(next.map(m => m.id), wallet.address),
         ]);
-        if (modeRef.current !== requestedMode) return;
-        if (results[0].status === "fulfilled")
-          setLiveBalance(results[0].value as { usdc: number; sol: number });
-        const p: Record<string, Position> = {};
-        next.forEach((m, i) => {
-          const r = results[i + 1];
-          if (r.status === "fulfilled" && r.value)
-            p[m.id] = r.value as Position;
-        });
-        setPositions(p);
+        if (!isCurrent()) return;
+        if (balanceResult.status === "fulfilled") setLiveBalance(balanceResult.value);
+        if (result.status === "fulfilled") {
+          setPositionSnapshot(previous => ({
+            wallet: wallet.address,
+            positions: result.value.incomplete && previous.wallet === wallet.address
+              ? { ...previous.positions, ...result.value.positions }
+              : result.value.positions,
+          }));
+          setPositionsStatus(result.value.incomplete ? "Some positions could not be checked. Refresh to try again." : "");
+        } else {
+          setPositionsStatus("Positions could not be checked. Refresh to try again.");
+        }
       }
     } catch (e) {
-      if (modeRef.current === requestedMode)
+      if (isCurrent()) {
         setChainError(chain.readableError(e));
+        if (wallet.address) setPositionsStatus("Proposal discovery failed. Refresh to check your claims.");
+      }
     } finally {
-      if (modeRef.current === requestedMode) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }
   function changeMode(next: Mode) {
@@ -454,10 +500,7 @@ export default function App() {
     url.searchParams.delete("vault");
     history.replaceState(null, "", url);
     chain.disconnectTestWallet();
-    setWalletAddress("");
-    setPositions({});
-    updateBalance({ sol: 0, usdc: 0 });
-        setBalanceLoaded(false);
+    applyWalletAddress("");
     setLiveMarkets([]);
     setToast(null);
     setLookupError("");
@@ -489,7 +532,8 @@ export default function App() {
     setToast({ text, signature });
   }
   async function connect(brand: "Phantom" | "Solflare" | "Browser" = "Phantom") {
-    setBusy("Connecting test wallet");
+    if (busy || actionLock.current) return;
+    setBusy("Connecting wallet");
     setError("");
     try {
       if (mode === "demo") {
@@ -497,31 +541,14 @@ export default function App() {
         setModal(null);
         tell("Demo wallet ready. You have 1,000 simulated USDC to explore.");
       } else {
-        const address =
-          brand !== "Browser"
-            ? await chain.connectExternalWallet(() => {
-                setWalletAddress("");
-                setPositions({});
-                updateBalance({ sol: 0, usdc: 0 });
-        setBalanceLoaded(false);
-                setError(
-                  "Wallet account changed or disconnected. Reconnect to continue.",
-                );
-              }, brand)
-            : chain.connectTestWallet();
-        setBalanceLoaded(false);
-        setWalletAddress(address);
+        const address = brand === "Browser"
+          ? chain.connectTestWallet()
+          : await chain.connectExternalWallet(walletInvalidated, brand);
+        applyWalletAddress(address);
+        saveWalletChoice(brand);
         setModal(mode === "devnet" ? "wallet" : null);
-        tell(
-          mode === "mainnet"
-            ? "Phantom connected on mainnet. Transactions use real USDC and require wallet approval."
-            : "Devnet test wallet connected. Get test funds to begin.",
-        );
-        try {
-          setLiveBalance(await chain.balances());
-        } catch (e) {
-          setChainError(chain.readableError(e));
-        }
+        tell("Devnet wallet connected.");
+
       }
     } catch (e) {
       setError(chain.readableError(e));
@@ -585,16 +612,6 @@ export default function App() {
       } else {
         sig = await chain.commit(market.id, side, Number(amount));
         record("Committed",market.id,market.title,sig,Number(amount),side);
-        const results = await Promise.allSettled([
-          chain.balances(),
-          chain.fetchPosition(market.id),
-        ]);
-        if (results[0].status === "fulfilled")
-          setLiveBalance(results[0].value as { sol: number; usdc: number });
-        if (results[1].status === "fulfilled" && results[1].value) {
-          const p = results[1].value;
-          setPositions((v) => ({ ...v, [market.id]: p }));
-        }
         await refreshLive(true);
       }
       if(mode === "demo") record("Committed",market.id,market.title,undefined,Number(amount),side);
@@ -610,12 +627,21 @@ export default function App() {
       setBusy("");
     }
   }
-  async function act(action: "launch" | "refund" | "claim") {
-    if (!market) return;
+  async function act(action: "launch" | "refund" | "claim", proposal = market) {
+    if (!proposal || actionLock.current || busy) return;
+    const market = proposal;
+    const wallet = walletRef.current;
+    const position = mode === "demo" ? market.positions?.you : positions[market.id];
     if (!connected) {
       setModal("wallet");
       return;
     }
+    const eligibility = claimFor(market, position, Date.now());
+    if (action !== "launch" && (!eligibility || eligibility.claimed || eligibility.type !== action)) {
+      setError("This position has no available claim.");
+      return;
+    }
+    actionLock.current = true;
     setBusy(
       action === "launch"
         ? "Launching market"
@@ -633,12 +659,12 @@ export default function App() {
           setDemo((d: any) => ({
             ...d,
             markets: d.markets.map((m: Market) =>
-              m.id === market.id ? { ...m, launched: true } : m,
+              m.id === market.id ? { ...m, launched: true, events: [...(m.events ?? []), { kind: "launch", at: Date.now() }] } : m,
             ),
           }));
         } else if (action === "refund") {
           const updated = demoRefund(market, "you");
-          const sum = activePosition!.yes + activePosition!.no;
+          const sum = eligibility!.amount!;
           setDemo((d: any) => ({
             ...d,
             balance: d.balance + sum,
@@ -647,7 +673,7 @@ export default function App() {
             ),
           }));
         } else {
-          if (!activePosition || activePosition.claimed)
+          if (!position || position.claimed)
             throw new Error("No unclaimed commitment.");
           setDemo((d: any) => ({
             ...d,
@@ -655,9 +681,10 @@ export default function App() {
               m.id === market.id
                 ? {
                     ...m,
+                    events: [...(m.events ?? []), { kind: "claim", at: Date.now(), position: "you" }],
                     positions: {
                       ...m.positions,
-                      you: { ...activePosition, claimed: true },
+                      you: { ...position, claimed: true },
                     },
                   }
                 : m,
@@ -665,19 +692,32 @@ export default function App() {
           }));
         }
       } else {
+        if (action !== "launch") {
+          const fresh = await chain.fetchPositions([market.id], wallet.address);
+          if (walletRef.current !== wallet) return;
+          if (fresh.incomplete) throw new Error("Could not confirm your current eligibility. Try refreshing your claims.");
+          const refreshed = fresh.positions[market.id];
+          if (!refreshed || refreshed.claimed) {
+            await refreshLive(true);
+            throw new Error(refreshed?.claimed ? "This position was already claimed." : "No eligible commitment was found.");
+          }
+        }
         if (action === "launch") {
           const r = await chain.launch(market.id);
           sig = r.signature;
         } else if (action === "refund") sig = await chain.refund(market.id);
         else sig = await chain.claim(market.id, market.marketAddress!);
-        record(action === "launch"?"Launched":action === "refund"?"Refunded":"Claimed LP",market.id,market.title,sig);
-        await refreshLive();
-        if (walletAddress)
-          try {
-            setLiveBalance(await chain.balances());
-          } catch (e) {
-            setChainError(chain.readableError(e));
-          }
+        record(action === "launch" ? "Launched" : action === "refund" ? "Refunded" : "Claimed LP", market.id, market.title, sig);
+        if (walletRef.current !== wallet) return;
+        if (position && action !== "launch") {
+          ++refreshId.current;
+          setPositionSnapshot(previous => previous.wallet === wallet.address
+            ? { wallet: wallet.address, positions: { ...previous.positions, [market.id]: { ...position, claimed: true } } }
+            : previous);
+        }
+        setHistoryRevision(n => n + 1);
+        await refreshLive(true);
+
       }
       if(mode === "demo") record(action === "launch"?"Launched":action === "refund"?"Refunded":"Claimed LP",market.id,market.title);
       tell(
@@ -688,7 +728,7 @@ export default function App() {
             : "Your liquidity-provider shares have been claimed.",
         sig,
       );
-      setReceipt({
+      if (proposal.id === selected) setReceipt({
         text:
           action === "launch"
             ? "Your clique brought this market to life."
@@ -700,6 +740,7 @@ export default function App() {
     } catch (e) {
       setError(chain.readableError(e));
     } finally {
+      actionLock.current = false;
       setBusy("");
     }
   }
@@ -753,6 +794,7 @@ export default function App() {
           demo: true,
           rules: form.rules,
           positions: {},
+          events: [{ kind: "create", at: Date.now() }],
         };
         setDemo((d: any) => ({ ...d, markets: [m, ...d.markets] }));
       } else {
@@ -797,7 +839,7 @@ export default function App() {
         m.id === market.id
           ? {
               ...m,
-              commitEnd: Date.now() - 1000,
+              commitEnd: Date.now(),
               marketEnd: Date.now() + remaining,
             }
           : m,
@@ -806,6 +848,31 @@ export default function App() {
     setNow(Date.now());
     tell("Demo funding window closed. You can now test launch or refund.");
   }
+  async function publishEvidence(input: EvidenceInput) {
+    if (!market || actionLock.current || busy) throw new Error("Wait for the current action to finish.");
+    actionLock.current = true;
+    setBusy("Publishing evidence");
+    try {
+      if (mode === "demo") {
+        if (!demo.connected || market.creator !== "you") throw new Error("Only the proposal creator can publish evidence.");
+        const evidence = { ...input, submitter: "you", uploadedAt: Date.now(), signature: "demo-" + crypto.randomUUID() };
+        setDemo((d: any) => ({ ...d, markets: d.markets.map((m: Market) =>
+          m.id === market.id ? { ...m, evidence: [...(m.evidence ?? []), evidence] } : m,
+        ) }));
+        tell("Simulated evidence saved.");
+      } else {
+        const signature = await chain.publishEvidence(market.id, input);
+        setHistoryRevision(n => n + 1);
+        tell("Creator evidence published.", signature);
+      }
+    } catch (e) {
+      throw new Error(chain.readableError(e));
+    } finally {
+      actionLock.current = false;
+      setBusy("");
+    }
+  }
+
   const visible = markets
     .filter((m) => {
       const s = vaultState(m, now);
@@ -878,6 +945,12 @@ export default function App() {
             >
               My commitments
             </button>
+            <button className={view === "claims" ? "nav-item active" : "nav-item"} onClick={() => {
+              setView("claims");
+              setSelected(null);
+              setError("");
+              document.getElementById("markets")?.scrollIntoView({ behavior: "smooth" });
+            }}><Coins size={14} /> Claims</button>
             <button className={view === 'watchlist'?'nav-item active':'nav-item'} onClick={()=>{setView('watchlist');setSearch('');setCategory('All topics');setFilter('all');document.getElementById('markets')?.scrollIntoView({behavior:'smooth'});}}><Bookmark size={14}/> Watchlist <span className="watch-count">{watches[mode].length}</span></button>
             {mode === "demo" && (
               <button className={view === "top" ? "nav-item active" : "nav-item"} onClick={() => {
@@ -1008,7 +1081,16 @@ export default function App() {
           </div>
         </section>
         <section className="market-section container" id="markets">
-          {mode === "demo" && view === "top" ? <>
+          {view === "claims" ? <ClaimsCenter
+            markets={markets} positions={positions} connected={connected} owner={walletAddress} now={now} mode={mode}
+            token={tokenLabel} busy={busy} status={positionsStatus} error={error}
+            connect={() => setModal("wallet")} refresh={() => void refreshLive()}
+            open={openMarket} act={act}
+            receiptFor={(market, type) => journal.find(row => row.mode === mode && row.wallet === walletAddress
+              && row.marketId === market.id && row.action === (type === "claim" ? "Claimed LP" : "Refunded"))?.signature}
+            findReceipt={chain.fetchClaimReceipt}
+            explorer={signature => chain.explorer(signature, true)}
+          /> : view === "top" ? <>
             <h2>Top community commitments</h2>
             <p>Proposals ranked by total YES and NO commitments in demo USDC.</p>
             {markets.length ? <div style={{ overflowX: "auto" }}>
@@ -1581,8 +1663,8 @@ export default function App() {
                     setDemo((d: any) => ({ ...d, connected: false }));
                   else {
                     chain.disconnectTestWallet();
-                    setWalletAddress("");
-                    setPositions({});
+                    applyWalletAddress("");
+                    saveWalletChoice("disconnected");
                   }
                   setModal(null);
                   tell("Wallet disconnected.");
@@ -1741,7 +1823,7 @@ export default function App() {
                 ...current,
                 title: "Will Phoenix's SOL mark exceed $100 at market expiry?",
                 rules: {
-                  source: "https://www.phoenix.trade/SOL",
+                  source: "https://www.phoenix.trade/markets/SOL",
                   yes: "YES if the Phoenix SOL Mark displayed at market expiry exceeds 100 USD. The creator records a timestamped capture at expiry.",
                   no: "NO if the Mark is 100 USD or below, or a timestamped observation at expiry is unavailable."
                 }
@@ -1928,10 +2010,8 @@ export default function App() {
                       setBusy("Creating test wallet");
                       try {
                         const address = await chain.replaceInvalidTestWallet();
-                        setWalletAddress(address);
-                        setPositions({});
-                        updateBalance({ sol: 0, usdc: 0 });
-        setBalanceLoaded(false);
+                        applyWalletAddress(address);
+                        saveWalletChoice("Browser");
                         setError("New test wallet ready. Fund the address below with devnet SOL, then retry.");
                       } catch (e) {
                         setError(chain.readableError(e));
@@ -1943,18 +2023,9 @@ export default function App() {
                   <button type="button" disabled={!!busy} onClick={async () => {
                     setBusy("Connecting Phantom");
                     try {
-                      const address = await chain.connectExternalWallet(() => {
-                        setWalletAddress("");
-                        setPositions({});
-                        updateBalance({ sol: 0, usdc: 0 });
-        setBalanceLoaded(false);
-                      });
-                      setWalletAddress(address);
-                      setPositions({});
-                      updateBalance({ sol: 0, usdc: 0 });
-        setBalanceLoaded(false);
-                      setError("");
-                      setLiveBalance(await chain.balances());
+                      const address = await chain.connectExternalWallet(walletInvalidated);
+                      applyWalletAddress(address);
+                      saveWalletChoice("Phantom");
                     } catch (e) {
                       setError(chain.readableError(e));
                     } finally {
@@ -2022,90 +2093,18 @@ export default function App() {
                 Proposed by <span>{market.creator}</span>
               </div>
               <p className="detail-description">{market.description}</p>
-              <div className="detail-raised">
-                <strong>${money(market.yes + market.no, 2)}</strong>
-                <span>committed of ${money(market.target)} goal</span>
-                <b>{Math.floor(progress(market))}%</b>
-              </div>
-              <div className="progress">
-                <div style={{ width: progress(market) + "%" }} />
-              </div>
-              <div className="detail-meta">
-                <span>
-                  <Users size={15} />
-                  {market.backers} commitments
-                </span>
-                <span>
-                  <Clock3 size={15} />
-                  {timeLeft(market.commitEnd, now)}
-                </span>
-              </div>
-              <div className="conviction">
-                <div>
-                  <span>Opening conviction</span>
-                  <span>
-                    YES{" "}
-                    {market.yes + market.no
-                      ? Math.round(
-                          (market.yes / (market.yes + market.no)) * 100,
-                        )
-                      : 50}
-                    % / NO{" "}
-                    {market.yes + market.no
-                      ? 100 -
-                        Math.round(
-                          (market.yes / (market.yes + market.no)) * 100,
-                        )
-                      : 50}
-                    %
-                  </span>
-                </div>
-                <div className="conviction-bar">
-                  <i
-                    style={{
-                      width:
-                        (market.yes + market.no
-                          ? (market.yes / (market.yes + market.no)) * 100
-                          : 50) + "%",
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="settlement-display">
-                <h3>Settlement rules</h3>
-                {market.rules ? (
-                  <>
-                    <a
-                      href={market.rules.source}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Official source <ExternalLink size={12} />
-                    </a>
-                    <p>
-                      <b>YES</b> {market.rules.yes}
-                    </p>
-                    <p>
-                      <b>NO</b> {market.rules.no}
-                    </p>
-                    {market.rules.signature && (
-                      <a
-                        href={chain.explorer(market.rules.signature, true)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Verify original signed rules <ExternalLink size={12} />
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  <p>
-                    {market.demo
-                      ? "Illustrative demo market. Create a proposal to set explicit settlement rules."
-                      : "No verified creation rules found yet. Commitments are disabled until the rules can be verified."}
-                  </p>
-                )}
-              </div>
+              <CommunitySupport key={mode + market.id} market={market} mode={mode} busy={!!busy}
+                simulate={() => setDemo((d: any) => ({ ...d, markets: d.markets.map((m: Market) =>
+                  m.id === market.id ? { ...m, simulatedSupport: true } : m,
+                ) }))} />
+              <FundingInsights market={market} history={currentHistory} token={tokenLabel} loading={historyLoading} />
+              <MarketTimeline market={market} history={currentHistory} now={now} loading={historyLoading}
+                token={tokenLabel} explorer={signature => chain.explorer(signature, true)} />
+              <EvidencePanel key={mode + market.id} market={market} history={currentHistory} rules={rules}
+                loading={historyLoading} busy={!!busy}
+                canPublish={connected && (mode === "demo" ? market.creator === "you" : walletAddress === market.authority)}
+                publish={publishEvidence} readOutcome={chain.readOutcome} reload={() => setHistoryRevision(n => n + 1)}
+                explorer={signature => chain.explorer(signature, true)} />
               <div className="detail-rules">
                 <h3>
                   <ShieldCheck size={15} /> Before you commit
@@ -2352,7 +2351,7 @@ export default function App() {
                         className="button primary full"
                         disabled={
                           !!busy ||
-                          (!market.demo && !market.rules) ||
+                          (!market.demo && !rules) ||
                           (connected && !validAmount(amount, balance))
                         }
                         onClick={commitFunds}
@@ -2487,8 +2486,7 @@ export default function App() {
               )}
               {market.demo &&
                 vaultState(market, now) === "funding" &&
-                !review &&
-                !receipt && (
+                !review && (
                   <details className="demo-controls">
                     <summary>Test the full journey</summary>
                     <p>
