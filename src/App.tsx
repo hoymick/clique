@@ -961,18 +961,6 @@ export default function App() {
             </button>
           </nav>
           <div className="header-actions">
-            <div className="mode-switcher" role="group" aria-label="Clique network">
-              {(["mainnet", "devnet", "demo"] as const).map(destination => (
-                <button key={destination} type="button" className={mode === destination ? "button purple" : "button"}
-                  aria-pressed={mode === destination} disabled={!!busy}
-                  onClick={() => {
-                    if (mode !== destination) changeMode(destination);
-                    if (destination === "devnet" && mode !== "mainnet") setModal("wallet");
-                  }}>
-                  {destination === "mainnet" ? "Mainnet" : destination === "devnet" ? "Demo" : "Simulation"}
-                </button>
-              ))}
-            </div>
             <button
               className="button purple wallet-button"
               onClick={() => setModal("wallet")}
@@ -988,13 +976,25 @@ export default function App() {
                     : mode === "devnet" ? "Connect wallet" : "Get started"}
               </span>
             </button>
+            <button
+              className="live-switch"
+              type="button"
+              role="switch"
+              aria-label="Live mode"
+              aria-checked={mode === "mainnet"}
+              disabled={!!busy}
+              onClick={() => changeMode(mode === "mainnet" ? "devnet" : "mainnet")}
+            >
+              <span>{mode === "mainnet" ? "Live" : "Demo"}</span>
+              <span className="live-switch-track" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </header>
       <main>
         {mode === "mainnet" && <div className="container mainnet-banner">
           <Info size={16} />
-          <p>Solana Mainnet uses real SOL and USDC. Choose Demo for test funds.</p>
+          <p>Solana Mainnet uses real SOL and USDC. Turn off Live for test funds.</p>
         </div>}
         {mode === "devnet" && (
           <div className="container" style={{paddingTop: 12}}>
@@ -1507,6 +1507,7 @@ export default function App() {
           <a href="/submission/">
             Judge guide <ArrowUpRight size={12} />
           </a>
+          {mode !== "demo" && <a href="/?mode=demo">Simulation <ArrowUpRight size={12} /></a>}
           <a
             href="https://predict-pm-amm.dev/"
             target="_blank"
@@ -1524,7 +1525,7 @@ export default function App() {
         </div>
         <span className="footer-network">
           <span className="live-dot" />
-          {mode === "demo" ? "Demo environment" : networkLabel}
+          {mode === "demo" ? "Simulation" : networkLabel}
         </span>
       </footer>
       {toast && (

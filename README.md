@@ -6,7 +6,7 @@ Community-funded prediction markets on Solana devnet. Propose a YES/NO question,
 
 ## Try it in five minutes
 
-1. Open Clique and select **Simulation → Get started**. Propose a market using **Use Phoenix SOL question**, set the liquidity goal to **10 USDC**, and create it.
+1. Open Clique and follow **Simulation** in the footer, then select **Get started**. Propose a market using **Use Phoenix SOL question**, set the liquidity goal to **10 USDC**, and create it.
 2. Commit **6 USDC on YES** and **6 on NO**. Open **Funding insights** and **Market timeline** to see the split, chart, and dated events. Try simulated support beside **Amount raised**.
 3. Expand **Test the full journey**, close the window, and select **Launch market**. Close the proposal and select **Claims → Claim LP shares**. Refresh and reopen **Claims** to see the saved claim.
 4. Create another proposal with a **20 USDC** goal. Commit **7 USDC**, close its funding window, and open **Claims → Claim refund**. The refund returns the 7 simulated USDC. The proposal chart shows commitments rising and then falling back to zero.
@@ -35,7 +35,7 @@ npm test
 
 **Simulation:** complete browser-local simulation with explicitly labelled sample markets and funds. Get started gives 1,000 demo USDC. The wallet can add more simulated funds. Propose a market, commit on YES/NO, and expand **Test the full journey** to close the demo funding window. Funded vaults can launch and contributors can claim LP shares; underfunded vaults can refund. Demo records survive refresh in localStorage. Custom demo proposals cannot be shared across devices.
 
-**Demo — Solana devnet (default):** actual `@pm-amm/sdk` calls, not a simulated fallback. The app opens on this independent dataset; the network selector offers a separate simulation. `?mode=demo` opens the simulation directly. Only vaults using the `CLQ: ` name prefix and the devnet mock-USDC mint are listed. The title, funding target, deadlines, authority, commitments, launch and claim state are read from chain. Devnet topics are displayed as Community. Rules and creator evidence are stored in Solana transactions.
+**Demo — Solana devnet (default):** actual `@pm-amm/sdk` calls, not a simulated fallback. The app opens on this independent dataset. Open Simulation from the footer. `?mode=demo` opens the simulation directly. Only vaults using the `CLQ: ` name prefix and the devnet mock-USDC mint are listed. The title, funding target, deadlines, authority, commitments, launch and claim state are read from chain. Devnet topics are displayed as Community. Rules and creator evidence are stored in Solana transactions.
 
 Implemented operations:
 
@@ -66,7 +66,7 @@ At creation, the creator signs the evidence source, YES condition and NO or miss
 
 ## Published networks
 
-**Mainnet** uses Phantom, real SOL and USDC. Open a shared mainnet vault by address or propose a market. Clique saves opened mainnet vaults in your browser. Choose **Demo** in the network switcher to return to Solana devnet and test funds. **Simulation** runs locally in the browser. Devnet remains the default.
+**Mainnet** uses Phantom, real SOL and USDC. Open a shared mainnet vault by address or propose a market. Clique saves opened mainnet vaults in your browser. Use the top-right toggle to turn **Live** on for Mainnet or off for **Demo** (devnet and test funds). **Simulation** is available in the footer and runs locally in the browser. Devnet remains the default.
 
 ## Protocol semantics
 
