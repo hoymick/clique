@@ -20,8 +20,9 @@ import type { Market, Position, Proposal, Rules } from "./types";
 type Network = "devnet" | "mainnet";
 type ExternalProvider = {
   isPhantom?: boolean;
+  isSolflare?: boolean;
   publicKey?: { toString(): string };
-  connect(): Promise<{ publicKey: { toString(): string } }>;
+  connect(): Promise<{ publicKey: { toString(): string } } | void>;
   signTransaction<T extends Transaction | VersionedTransaction>(
     tx: T,
   ): Promise<T>;
@@ -120,16 +121,18 @@ function createChain(network: Network) {
     localStorage.setItem(key, JSON.stringify([...Keypair.generate().secretKey]));
     return connectTestWallet();
   }
-  async function connectExternalWallet(onChange: () => void = () => {}) {
-    const provider = (
-      window as unknown as { phantom?: { solana?: ExternalProvider } }
-    ).phantom?.solana;
-    if (!provider?.isPhantom)
-      throw new Error(
-        "Install or open Phantom, then connect from its browser. Clique never asks for a seed phrase.",
-      );
+  async function connectExternalWallet(onChange: () => void = () => {}, brand: "Phantom" | "Solflare" = "Phantom") {
+    const wallets = window as unknown as {
+      phantom?: { solana?: ExternalProvider };
+      solflare?: ExternalProvider;
+    };
+    const provider = brand === "Solflare" ? wallets.solflare : wallets.phantom?.solana;
+    if (!provider || (brand === "Phantom" ? !provider.isPhantom : !provider.isSolflare))
+      throw new Error(`Open Clique in the ${brand} wallet browser or install its browser extension, then reconnect.`);
     const response = await provider.connect();
-    const publicKey = new PublicKey(response.publicKey.toString());
+    const account = provider.publicKey ?? response?.publicKey;
+    if (!account) throw new Error(`${brand} did not return a connected account.`);
+    const publicKey = new PublicKey(account.toString());
     disconnectTestWallet();
     const invalidate = () => {
       disconnectTestWallet();
