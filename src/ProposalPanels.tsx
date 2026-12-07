@@ -71,7 +71,7 @@ export function FundingInsights({ market, history, loading, token }: HistoryProp
   }).join(" ");
   return <section className="proposal-panel">
     <h3>Funding insights</h3>
-    <p>{market.demo ? "Simulated balances in this browser." : "Solana devnet test balances."} Totals reflect any refunds already returned.</p>
+    <p>{market.demo ? "Simulated balances in this browser." : token === "mUSDC" ? "Solana devnet test balances." : "Solana mainnet USDC."} Totals reflect any refunds already returned.</p>
     <dl className="proposal-metrics">
       <div><dt>Target</dt><dd>{amount(market.target)}</dd></div>
       <div><dt>Total committed</dt><dd>{amount(total)}</dd></div>
@@ -122,7 +122,7 @@ export function ClaimsCenter({ markets, positions, connected, owner, now, mode, 
     return position && claim ? [{ market, claim, position }] : [];
   }).sort((a, b) => Number(a.claim.claimed) - Number(b.claim.claimed)) : [];
   return <section className="claims-center" aria-label="Claims center">
-    <div className="section-heading"><div><h2>Claims</h2><p>{mode === "demo" ? "Simulation claims in this browser." : "LP shares and refunds for your wallet across discovered devnet proposals."}</p></div>
+    <div className="section-heading"><div><h2>Claims</h2><p>{mode === "demo" ? "Simulation claims in this browser." : `LP shares and refunds for your wallet across ${mode === "mainnet" ? "saved mainnet vaults" : "discovered devnet proposals"}.`}</p></div>
       {connected && mode !== "demo" && <button className="button secondary" onClick={refresh} disabled={!!busy}>Refresh claims</button>}
     </div>
     {!connected ? <button className="button primary" onClick={connect} disabled={!!busy}>Connect wallet to view claims</button> : <>

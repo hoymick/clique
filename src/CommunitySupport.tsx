@@ -36,13 +36,13 @@ export function CommunitySupport({ market, mode, busy, simulate }: {
   }
   return <>
     <div className="support-summary">
-      <div><span>Amount raised</span><strong>{(market.yes + market.no).toLocaleString("en-US", { maximumFractionDigits: 6 })} {mode === "demo" ? "simulated USDC" : "mUSDC"}</strong></div>
+      <div><span>Amount raised</span><strong>{(market.yes + market.no).toLocaleString("en-US", { maximumFractionDigits: 6 })} {mode === "demo" ? "simulated USDC" : mode === "mainnet" ? "USDC" : "mUSDC"}</strong></div>
       {mode === "demo" ? <>
         <div><span>Simulated supporters</span><strong>{market.simulatedSupport ? "1" : "0"}</strong></div>
         <button className="button secondary" onClick={simulate} disabled={busy || market.simulatedSupport}>
           {market.simulatedSupport ? "Simulated support added" : "Simulate supporting this proposal"}
         </button>
-      </> : <>
+      </> : mode === "devnet" && <>
         <div><span>{status?.environment === "staging" ? "World ID test supporters" : "Verified supporters"}</span>
           <strong>{status?.enabled ? status.count : status === null ? "Checking…" : "Unavailable"}</strong></div>
         {status?.enabled && <button className="button secondary" disabled={busy || pending || !!challenge} onClick={start}>Support this proposal</button>}

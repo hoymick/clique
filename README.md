@@ -66,7 +66,7 @@ At creation, the creator signs the evidence source, YES condition and NO or miss
 
 ## Published networks
 
-**Demo** opens the Solana devnet wallet. **Simulation** runs locally in the browser. Old mainnet links redirect to devnet. Use test tokens only.
+**Mainnet** uses Phantom, real SOL and USDC. Open a shared mainnet vault by address or propose a market. Clique saves opened mainnet vaults in your browser. Choose **Demo** in the network switcher to return to Solana devnet and test funds. **Simulation** runs locally in the browser. Devnet remains the default.
 
 ## Protocol semantics
 

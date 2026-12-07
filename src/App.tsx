@@ -235,13 +235,7 @@ function Modal({
   );
 }
 function publicRoute() {
-  const url = new URL(location.href);
-  if (url.searchParams.get("mode") === "mainnet") {
-    url.searchParams.set("mode", "devnet");
-    url.searchParams.delete("vault");
-    history.replaceState(null, "", url);
-  }
-  return routeFromUrl(url.href);
+  return routeFromUrl(location.href);
 }
 
 export default function App() {
@@ -294,7 +288,7 @@ export default function App() {
     setReview(false);
     setError("");
   }
-  const walletPreference = "clique-devnet-wallet-choice-v1";
+  const walletPreference = `clique-${mode}-wallet-choice-v1`;
   function saveWalletChoice(choice: string) {
     try { localStorage.setItem(walletPreference, choice); } catch {}
   }
@@ -424,19 +418,19 @@ export default function App() {
   }, [mode, selected, market?.authority, market?.yes, market?.no, market?.launched, historyRevision]);
 
   useEffect(() => {
-    if (mode !== "devnet" || walletRef.current.address) return;
+    if (mode === "demo" || walletRef.current.address) return;
     const initial = walletRef.current;
     let cancelled = false;
     const restore = async () => {
       try {
         let choice = localStorage.getItem(walletPreference);
-        if (!choice && localStorage.getItem("clique-devnet-wallet-v1")) choice = "Browser";
-        const address = choice === "Browser"
+        if (mode === "devnet" && !choice && localStorage.getItem("clique-devnet-wallet-v1")) choice = "Browser";
+        const address = mode === "devnet" && choice === "Browser"
           ? chain.connectTestWallet(false)
-          : choice === "Phantom" || choice === "Solflare"
+          : choice === "Phantom" || (mode === "devnet" && choice === "Solflare")
             ? await chain.connectExternalWallet(walletInvalidated, choice, true)
             : "";
-        if (address && !cancelled && walletRef.current === initial && modeRef.current === "devnet") applyWalletAddress(address);
+        if (address && !cancelled && walletRef.current === initial && modeRef.current === mode) applyWalletAddress(address);
       } catch {
         // The wallet dialog can reconnect a saved provider if silent reconnect is unavailable.
       }
@@ -494,14 +488,17 @@ export default function App() {
     }
   }
   function changeMode(next: Mode) {
-    if (next === "mainnet" || busy) return;
+    if (next === mode || busy || actionLock.current) return;
     const url = new URL(location.href);
     url.searchParams.set("mode", next);
     url.searchParams.delete("vault");
+    url.searchParams.delete("guide");
     history.replaceState(null, "", url);
     chain.disconnectTestWallet();
     applyWalletAddress("");
     setLiveMarkets([]);
+    setLoading(false);
+    setProposalHistory(null);
     setToast(null);
     setLookupError("");
     setVaultAddress("");
@@ -547,7 +544,7 @@ export default function App() {
         applyWalletAddress(address);
         saveWalletChoice(brand);
         setModal(mode === "devnet" ? "wallet" : null);
-        tell("Devnet wallet connected.");
+        tell(mode === "mainnet" ? "Mainnet wallet connected." : "Devnet wallet connected.");
 
       }
     } catch (e) {
@@ -964,15 +961,15 @@ export default function App() {
             </button>
           </nav>
           <div className="header-actions">
-            <div role="group" aria-label="Simulation and Solana devnet demo" style={{ display: "inline-flex", gap: 4, order: 2, marginLeft: "auto" }}>
-              {(["demo", "devnet"] as const).map(destination => (
+            <div className="mode-switcher" role="group" aria-label="Clique network">
+              {(["mainnet", "devnet", "demo"] as const).map(destination => (
                 <button key={destination} type="button" className={mode === destination ? "button purple" : "button"}
                   aria-pressed={mode === destination} disabled={!!busy}
                   onClick={() => {
                     if (mode !== destination) changeMode(destination);
-                    if (destination === "devnet") setModal("wallet");
+                    if (destination === "devnet" && mode !== "mainnet") setModal("wallet");
                   }}>
-                  {destination === "demo" ? "Simulation" : "Demo"}
+                  {destination === "mainnet" ? "Mainnet" : destination === "devnet" ? "Demo" : "Simulation"}
                 </button>
               ))}
             </div>
@@ -995,6 +992,10 @@ export default function App() {
         </div>
       </header>
       <main>
+        {mode === "mainnet" && <div className="container mainnet-banner">
+          <Info size={16} />
+          <p>Solana Mainnet uses real SOL and USDC. Choose Demo for test funds.</p>
+        </div>}
         {mode === "devnet" && (
           <div className="container" style={{paddingTop: 12}}>
             <button className="button secondary" style={{height: "auto", minHeight: 44, whiteSpace: "normal"}}
@@ -1585,14 +1586,14 @@ export default function App() {
                   {mode === "demo" ? "Demo balance" : `${networkLabel} balance`}
                 </span>
                 <strong>
-                  {mode === "devnet" && !balanceLoaded ? "—" : money(balance, mode === "devnet" ? 6 : 2)}{" "}
+                  {mode !== "demo" && !balanceLoaded ? "—" : money(balance, mode === "devnet" ? 6 : 2)}{" "}
                   <small>{mode === "demo" ? "demo USDC" : tokenLabel}</small>
                 </strong>
                 {mode !== "demo" && (
                   <>
                     <code>{short(walletAddress)}</code>
                     <span className="sol-balance">
-                      {mode === "devnet" && !balanceLoaded ? "—" : money(liveBalance.sol, 9)} SOL for{" "}
+                      {!balanceLoaded ? "—" : money(liveBalance.sol, 9)} SOL for{" "}
                       {mode === "mainnet" ? "mainnet" : "test"} transaction fees
                     </span>
                     <div className="inline-actions">
@@ -1987,7 +1988,7 @@ export default function App() {
                 }}
               >
                 <Wallet size={15} />
-                Connect a {mode === "demo" ? "demo" : "test"} wallet first
+                {mode === "mainnet" ? "Connect Phantom first" : `Connect a ${mode === "demo" ? "demo" : "test"} wallet first`}
               </button>
             )}
             {error && (
@@ -2240,7 +2241,7 @@ export default function App() {
                           : stateLabels[vaultState(market, now)]}
                     </h3>
                     <span className="mini-network">
-                      {mode === "demo" ? "DEMO" : "DEVNET"}
+                      {mode === "demo" ? "SIMULATION" : mode === "mainnet" ? "MAINNET" : "DEVNET"}
                     </span>
                   </div>
                   {activePosition && (
