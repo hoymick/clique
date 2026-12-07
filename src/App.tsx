@@ -488,7 +488,7 @@ export default function App() {
   function tell(text: string, signature?: string) {
     setToast({ text, signature });
   }
-  async function connect() {
+  async function connect(brand: "Phantom" | "Solflare" | "Browser" = "Phantom") {
     setBusy("Connecting test wallet");
     setError("");
     try {
@@ -498,7 +498,7 @@ export default function App() {
         tell("Demo wallet ready. You have 1,000 simulated USDC to explore.");
       } else {
         const address =
-          mode === "mainnet"
+          brand !== "Browser"
             ? await chain.connectExternalWallet(() => {
                 setWalletAddress("");
                 setPositions({});
@@ -507,7 +507,7 @@ export default function App() {
                 setError(
                   "Wallet account changed or disconnected. Reconnect to continue.",
                 );
-              })
+              }, brand)
             : chain.connectTestWallet();
         setBalanceLoaded(false);
         setWalletAddress(address);
@@ -915,7 +915,7 @@ export default function App() {
                     : short(walletAddress)
                   : mode === "mainnet"
                     ? "Connect Phantom"
-                    : "Get started"}
+                    : mode === "devnet" ? "Connect wallet" : "Get started"}
               </span>
             </button>
           </div>
@@ -1494,7 +1494,7 @@ export default function App() {
               ? "Explore the complete funding experience with simulated USDC. No wallet extension or real money needed."
               : mode === "mainnet"
                 ? "Connect Phantom to use your own mainnet wallet. Your private key stays in Phantom; each transaction requires your approval."
-                : "Create a browser-based Solana devnet wallet. It signs test transactions only. Never send real funds to this address."}
+                : "Connect your existing wallet to use the same address on Solana devnet. Use devnet SOL and mock USDC only."}
           </p>
           {connected ? (
             <>
@@ -1591,11 +1591,11 @@ export default function App() {
                 Disconnect
               </button>
             </>
-          ) : (
+          ) : (<>
             <button
               className="button primary full"
               disabled={!!busy}
-              onClick={connect}
+              onClick={() => connect()}
             >
               {busy ? (
                 <Loader2 className="spin" size={16} />
@@ -1606,14 +1606,20 @@ export default function App() {
                 ? "Try with 1,000 demo USDC"
                 : mode === "mainnet"
                   ? "Connect Phantom"
-                  : "Create / connect test wallet"}
+                  : "Connect Phantom"}
               <ArrowRight size={16} />
             </button>
-          )}
+            {mode === "devnet" && <>
+              <button className="button secondary full" disabled={!!busy} onClick={() => connect("Solflare")}>Connect Solflare</button>
+              <button className="text-button full" disabled={!!busy} onClick={() => connect("Browser")}>
+                {localStorage.getItem("clique-devnet-wallet-v1") ? "Open saved test wallet" : "Create browser test wallet"}
+              </button>
+            </>}
+          </>)}
           {mode === "devnet" && <section aria-label="Test wallet funding guide" className="share-box">
             <h3>How to get free test SOL and USDC</h3>
             <ol>
-              <li><strong>Create your wallet.</strong> Select <b>Create / connect test wallet</b> if you haven’t already. Stay in this browser so you can return to the same wallet.</li>
+              <li><strong>Connect your wallet.</strong> Choose Phantom or Solflare and approve your existing account. For a previous browser test wallet, choose Open saved test wallet in the same browser.</li>
               <li><strong>Copy your receiving address.</strong> Select <b>Copy address</b> in the wallet balance panel above. Each tester has their own address.</li>
               <li><strong>Request devnet SOL for fees.</strong> Open the <a href="https://faucet.solana.com/" target="_blank" rel="noreferrer">official Solana faucet ↗</a>. Choose <b>Devnet</b>, paste your copied address into <b>Wallet Address</b>, choose an available amount and select <b>Confirm Airdrop</b>. If the faucet shows a request limit, wait for its reset.</li>
               <li><strong>Check your SOL.</strong> Return to this Clique tab and select <b>Refresh balance</b>. Wait for a positive SOL balance. If it still shows zero, check that the faucet used Devnet and the same address, then refresh again after confirmation.</li>
