@@ -456,8 +456,11 @@ function createChain(network: Network) {
   }
 
   async function readOutcome(vault: string, market: string) {
-    const account = await reader.fetchMarket(new PublicKey(market));
-    if (!account || !account.vault.equals(new PublicKey(vault))) return null;
+    const marketAddress = new PublicKey(market);
+    const proposal = await reader.fetchVault(new PublicKey(vault));
+    if (!proposal?.launched || !proposal.market.equals(marketAddress)) return null;
+    const account = await reader.fetchMarket(marketAddress);
+    if (!account) return null;
     return {
       expiry: account.endTs.toNumber() * 1000,
       winner: !account.resolved ? null : account.winningSide === 0 ? "YES" as const : "NO" as const,
