@@ -3689,3 +3689,59 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     white-space: nowrap;
   }
 }
+
+.market-chat {
+  position: fixed;
+  z-index: 80;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 10px;
+}
+.market-chat-launcher {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  background: #e3efff;
+  border: 2px solid #274a78;
+  border-radius: 50%;
+  box-shadow: 0 4px 0 #274a78;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.market-chat-launcher img { display: block; object-fit: contain; pointer-events: none; }
+.market-chat-launcher:active { cursor: grabbing; }
+.market-chat-launcher[aria-expanded="true"] { background: #ffe58f; }
+.market-chat-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(355px, calc(100vw - 36px));
+  max-height: min(510px, calc(100dvh - 115px));
+  padding: 13px;
+  background: #f7fbff;
+  color: #082950;
+  border: 2px solid #82a7da;
+  border-radius: 18px;
+  box-shadow: 0 12px 35px #08295035;
+}
+.market-chat-panel header { display: flex; justify-content: space-between; align-items: start; }
+.market-chat-panel header h2 { margin: 0; font-size: 22px; letter-spacing: 0; line-height: 1.2; }
+.market-chat-panel header small, .market-chat-entry small { color: #415a77; font-size: 11px; font-weight: 800; }
+.market-chat-close { background: none; border: 0; color: inherit; padding: 4px; cursor: pointer; }
+.market-chat-context { width: 100%; padding: 6px 8px; margin: 0; border: 1px solid #a3bde3; border-radius: 8px; font: inherit; font-size: 12px; background: white; color: inherit; }
+.market-chat-thread { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; min-height: 46px; }
+.market-chat-entry { max-width: 92%; padding: 8px 10px; border-radius: 12px; background: #e5efff; font-size: 13px; overflow-wrap: anywhere; }
+.market-chat-entry p { margin: 0; white-space: pre-wrap; }
+.market-chat-entry.user { align-self: end; background: #315dcc; color: white; }
+.market-chat-intro { color: #415a77; margin: 0; font-size: 13px; }
+.market-chat-prompts { display: flex; flex-wrap: wrap; gap: 5px; }
+.market-chat-prompts button { padding: 5px 8px; background: white; color: #214789; border: 1px solid #a3bde3; border-radius: 9px; font: inherit; font-size: 11px; cursor: pointer; }
+.market-chat-panel form { display: flex; gap: 6px; }
+.market-chat-panel input { flex: 1; min-width: 0; border: 1px solid #a3bde3; border-radius: 8px; background: white; color: #082950; padding: 8px; font: inherit; font-size: 16px; }
+.market-chat-panel form button { flex: 0 0 38px; display: grid; place-items: center; border: 0; border-radius: 8px; background: #315dcc; color: white; cursor: pointer; }
+.market-chat-panel button:disabled { opacity: .6; cursor: default; }

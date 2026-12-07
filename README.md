@@ -138,6 +138,12 @@ See [DEPENDENCY-REVIEW.md](docs/DEPENDENCY-REVIEW.md). The UUID override uses th
 
 See [Cloudflare setup](docs/CLOUDFLARE.md) for Workers & Pages deployment from this repository or `npm run deploy:cloudflare` from an authenticated CLI.
 
+## Ask Clique
+
+Tap the penguin on the home page or in an open proposal. Drag it to move it. The browser remembers its position, and arrow keys can move it while focused. Choose a proposal from the chat menu or open a proposal for its loaded settlement rules.
+
+Funding, commitment splits and deadlines come from the market view. Rule explanations and other supported questions use Cloudflare Workers AI, with a shared daily limit of 100 model calls. The app sends the typed question and selected market’s public snapshot for AI answers. It reads your connected commitment locally for personal claim questions. Chat can explain market data while wallet controls handle transaction approvals.
+
 ## Share, save and follow
 
 - Share a question through a network-specific link. Custom demo proposals stay in their originating browser; use devnet for cross-device funding.
